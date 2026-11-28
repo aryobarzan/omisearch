@@ -19,14 +19,12 @@ const THRESHOLD_FIELDS = [
     step: "0.005",
     min: "0",
     max: "1",
-    defaultValue: "0.05",
   },
   {
     id: "lfc_threshold",
     label: "Min |log2FC|",
     step: "0.1",
     min: "0",
-    defaultValue: "1.0",
   },
   {
     id: "min_score",
@@ -37,6 +35,8 @@ const THRESHOLD_FIELDS = [
     placeholder: "e.g. 0.70",
   },
 ] as const;
+
+type ThresholdKey = (typeof THRESHOLD_FIELDS)[number]["id"];
 
 interface NetworkControlsFormProps {
   analysisId: number;
@@ -55,6 +55,11 @@ export function NetworkControlsForm({
   state,
   onResetSelection,
 }: NetworkControlsFormProps) {
+  const [thresholds, setThresholds] = useState<Record<ThresholdKey, string>>({
+    padj_threshold: "0.05",
+    lfc_threshold: "1.0",
+    min_score: "",
+  });
   const [interactionsFile, setInteractionsFile] = useState<File | null>(null);
   const [fileCheck, setFileCheck] = useState<InteractionsValidation | null>(
     null,
@@ -152,8 +157,12 @@ export function NetworkControlsForm({
               step={field.step}
               min={field.min}
               max={"max" in field ? field.max : undefined}
-              defaultValue={
-                "defaultValue" in field ? field.defaultValue : undefined
+              value={thresholds[field.id]}
+              onChange={(e) =>
+                setThresholds((prev) => ({
+                  ...prev,
+                  [field.id]: e.target.value,
+                }))
               }
               placeholder={
                 "placeholder" in field ? field.placeholder : undefined
