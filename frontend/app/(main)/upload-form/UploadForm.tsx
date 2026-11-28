@@ -10,7 +10,7 @@ import {
   type AnnotationsValidation,
   type ExpressionValidation,
 } from "@/app/lib/csvValidation";
-import { Dna, LoaderCircle, Table } from "lucide-react";
+import { Dna, LoaderCircle, ShieldAlert, Table } from "lucide-react";
 import { useActionState, useId, useMemo, useRef, useState } from "react";
 import { AnalysisOptions, type TestMethod } from "./AnalysisOptions";
 import { CsvDropzoneField, type FieldValidation } from "../CsvDropzoneField";
@@ -234,6 +234,17 @@ export default function UploadForm() {
 
         <ActionResultBanner state={state} />
       </form>
+
+      <p className="type-body-sm flex items-start gap-2 pt-4 text-xs text-outline">
+        <ShieldAlert
+          aria-hidden="true"
+          className="mt-0.5 size-3.5 shrink-0 text-outline"
+        />
+        <span>
+          Please ensure you have permission to upload these datasets, and avoid
+          uploading personally identifiable information.
+        </span>
+      </p>
     </section>
   );
 }

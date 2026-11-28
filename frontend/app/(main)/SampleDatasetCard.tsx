@@ -4,7 +4,14 @@ import {
   loadAndRunSampleAnalysis,
   type UploadActionState,
 } from "@/app/lib/actions/analysis";
-import { ArrowRight, Check, LoaderCircle, Play } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  ExternalLink,
+  LoaderCircle,
+  Play,
+} from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 
@@ -159,6 +166,35 @@ export default function SampleDatasetCard() {
           </Link>
         </div>
       )}
+
+      <p className="type-body-sm relative mt-5 flex items-start gap-2 pt-4 text-xs text-on-primary-container/80">
+        <BookOpen
+          aria-hidden="true"
+          className="mt-0.5 size-3.5 shrink-0 text-primary-fixed/90"
+        />
+        <span>
+          Gene symbols are drawn from the{" "}
+          <a
+            href="https://www.gsea-msigdb.org/gsea/msigdb/human/collections.jsp#H"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-on-primary underline decoration-on-primary/40 underline-offset-2 transition-colors hover:decoration-on-primary"
+          >
+            <span>MSigDB Human Hallmark Gene Sets</span>
+            <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+          </a>{" "}
+          (
+          <a
+            href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4707969/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-on-primary/40 underline-offset-2 transition-colors hover:text-on-primary hover:decoration-on-primary"
+          >
+            Liberzon et al., <em>Cell Syst.</em> 2015
+          </a>
+          ).
+        </span>
+      </p>
     </section>
   );
 }
