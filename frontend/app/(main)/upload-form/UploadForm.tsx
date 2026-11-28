@@ -13,7 +13,7 @@ import {
 import { Dna, LoaderCircle, Table } from "lucide-react";
 import { useActionState, useId, useMemo, useRef, useState } from "react";
 import { AnalysisOptions, type TestMethod } from "./AnalysisOptions";
-import { CsvDropzoneField, type FieldValidation } from "./CsvDropzoneField";
+import { CsvDropzoneField, type FieldValidation } from "../CsvDropzoneField";
 import { ActionResultBanner, ValidationBanners } from "./UploadStatusBanners";
 
 const INITIAL_STATE: UploadActionState = { status: "idle" };

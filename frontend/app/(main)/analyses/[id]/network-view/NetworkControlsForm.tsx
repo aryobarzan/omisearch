@@ -5,14 +5,12 @@ import {
   validateInteractionsCsv,
   type InteractionsValidation,
 } from "@/app/lib/csvValidation";
-import {
-  Check,
-  CheckCircle2,
-  LoaderCircle,
-  Network,
-  Upload,
-} from "lucide-react";
+import { Check, LoaderCircle, Network, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
+import {
+  CsvDropzoneField,
+  type FieldValidation,
+} from "../../../CsvDropzoneField";
 
 const THRESHOLD_FIELDS = [
   {
@@ -57,18 +55,27 @@ export function NetworkControlsForm({
   state,
   onResetSelection,
 }: NetworkControlsFormProps) {
-  const [selectedFileName, setSelectedFileName] = useState("");
+  const [interactionsFile, setInteractionsFile] = useState<File | null>(null);
   const [fileCheck, setFileCheck] = useState<InteractionsValidation | null>(
     null,
   );
   const [includeIsolated, setIncludeIsolated] = useState(false);
+  const [showReplaceDropzone, setShowReplaceDropzone] = useState(false);
+  const [prevState, setPrevState] = useState(state);
   const fileSeq = useRef(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  if (state !== prevState) {
+    setPrevState(state);
+    if (state.status === "success") {
+      setInteractionsFile(null);
+      setFileCheck(null);
+      setShowReplaceDropzone(false);
+    }
+  }
+
+  async function handleFileChange(file: File | null) {
+    setInteractionsFile(file);
     const seq = ++fileSeq.current;
-    setSelectedFileName(file?.name ?? "");
     if (!file) {
       setFileCheck(null);
       return;
@@ -79,15 +86,46 @@ export function NetworkControlsForm({
     }
   }
 
+  function handleOpenReplace() {
+    setInteractionsFile(null);
+    setFileCheck(null);
+    setShowReplaceDropzone(true);
+  }
+
+  function handleCancelReplace() {
+    setShowReplaceDropzone(false);
+    setInteractionsFile(null);
+    setFileCheck(null);
+  }
+
+  function handleSubmit(formData: FormData) {
+    onResetSelection();
+    if (interactionsFile) {
+      formData.set("interactions_file", interactionsFile);
+    } else {
+      formData.delete("interactions_file");
+    }
+    formAction(formData);
+  }
+
+  const fieldValidation: FieldValidation = fileCheck
+    ? fileCheck.ok
+      ? {
+          ok: true,
+          summary: `${fileCheck.edgeCount} ${fileCheck.edgeCount === 1 ? "edge" : "edges"} detected${fileCheck.hasScore ? " (with confidence scores)" : ""}`,
+        }
+      : { ok: false, error: fileCheck.error }
+    : null;
+
+  const isDropzoneVisible = !hasStoredInteractions || showReplaceDropzone;
+  const isUpdatingStored = hasStoredInteractions && !interactionsFile;
   const canSubmit =
     !isPending &&
     (fileCheck === null || fileCheck.ok) &&
-    (Boolean(selectedFileName) || hasStoredInteractions);
-
-  const isUpdatingStored = hasStoredInteractions && !selectedFileName;
+    (Boolean(interactionsFile) || hasStoredInteractions);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={handleSubmit} className="flex flex-col gap-4">
       <input type="hidden" name="analysis_id" value={analysisId} />
       <input
         type="hidden"
@@ -151,66 +189,62 @@ export function NetworkControlsForm({
         </div>
       </div>
 
-      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-ghost-border bg-surface-container-low/60 p-4 sm:flex-row sm:items-center">
-        <div className="flex flex-1 flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <input
-              ref={fileInputRef}
-              id="interactions_file"
-              name="interactions_file"
-              type="file"
-              accept=".csv,text/csv"
-              disabled={isPending}
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => fileInputRef.current?.click()}
-              className="outlined-filled-button border-ghost-border-strong bg-surface-container-lowest px-4 py-2 font-medium text-on-surface shadow-xs hover:border-primary/35 hover:bg-primary/5"
-            >
-              <Upload aria-hidden="true" className="size-3.5 text-primary" />
-              <span>
-                {selectedFileName ||
-                  (hasStoredInteractions
-                    ? "Replace interactions CSV..."
-                    : "Choose interactions CSV...")}
-              </span>
-            </button>
+      {isDropzoneVisible && (
+        <CsvDropzoneField
+          label="Interactions CSV"
+          required={!hasStoredInteractions}
+          hint={
+            <>
+              columns <code className="font-mono">gene_a,gene_b[,score]</code>
+            </>
+          }
+          icon={<Network aria-hidden="true" className="size-5" />}
+          defaultFileName="interactions.csv"
+          placeholder={
+            "gene_a,gene_b,score\nTP53,MDM2,0.99\nBRCA1,TP53,0.92..."
+          }
+          disabled={isPending}
+          validation={fieldValidation}
+          onFileChange={handleFileChange}
+        />
+      )}
 
-            {isUpdatingStored && (
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-3">
+          {hasStoredInteractions && !showReplaceDropzone && (
+            <>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleOpenReplace}
+                className="outlined-filled-button px-4 py-2"
+              >
+                <Upload aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>Replace interactions CSV</span>
+              </button>
               <span className="type-body-sm text-xs text-outline">
                 Using stored interactions edge list
               </span>
-            )}
-          </div>
+            </>
+          )}
 
-          {fileCheck &&
-            (fileCheck.ok ? (
-              <p className="type-body-sm flex items-center gap-1.5 text-xs font-medium text-status-success">
-                <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>
-                  {fileCheck.edgeCount}{" "}
-                  {fileCheck.edgeCount === 1 ? "edge" : "edges"} detected
-                  {fileCheck.hasScore ? " (with confidence scores)" : ""}
-                </span>
-              </p>
-            ) : (
-              <p
-                role="alert"
-                className="type-body-sm text-xs font-medium text-status-error"
-              >
-                {fileCheck.error}
-              </p>
-            ))}
+          {hasStoredInteractions && showReplaceDropzone && (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleCancelReplace}
+              className="type-label-lg inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+              <span>Keep stored interactions CSV</span>
+            </button>
+          )}
         </div>
 
         <button
           type="submit"
           disabled={!canSubmit}
-          onClick={onResetSelection}
-          className="filled-button shrink-0 px-5 py-2.5 text-xs"
+          className="filled-button ml-auto px-5 py-2.5 text-xs"
         >
           {isPending ? (
             <LoaderCircle
