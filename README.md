@@ -4,10 +4,10 @@
 
 Web application that makes tabular omics **differential gene expression (DGE)** analysis and **gene–gene interaction network** exploration accessible to non-tech savvy users.
 
-- Users can upload a gene expression matrix and sample annotations CSV.
-  - Alternatively, they can use the built-in simulated dataset.
+- Users can upload (drag-and-drop, browse, or paste raw CSV text) a gene expression matrix and sample annotations CSV.
+  - Alternatively, they can launch the built-in simulated dataset in one click, which preloads both the DGE results and a gene–gene interaction network.
 - The output of the statistical tests can be filtered, sorted and exported.
-- The user can also expore interactions via color-coded network graphs, powered by Cytoscape.js interaction clusters.
+- The user can also explore interactions via color-coded network graphs, powered by Cytoscape.js interaction clusters.
 
 ## Getting Started
 
@@ -33,7 +33,7 @@ Environment variables have sensible defaults, and the RSA keypair for JWT signin
   - **Database:** SQLite, SQLAlchemy (ORM)
   - **Statistical testing:** `pandas`, `scipy`, `statsmodels` Python packages.
   - **Authentication:** RS256 JWT (via JWKS), password hashing with Argon2 (`pwdlib`)
-- **Frontend:** Next.js 16 (App Router, React 19, TypeScript), Tailwind CSS
+- **Frontend:** Next.js 16 (App Router, React 19, TypeScript), Tailwind CSS, `lucide-react`
   - **Authentication:** `jose` for JWT signature verification
   - **Form validation:** `react-hook-form`, `zod`
   - **Network graph visualization:** `cytoscape.js`
@@ -72,7 +72,6 @@ Authentication on the Next.js side is handled server-first using Server Actions,
 - Gated the cookie `Secure` flag on `COOKIE_SECURE=true` instead of `NODE_ENV === "production"`, so local plain-HTTP Docker testing works.
 - Removed role/admin logic (`role` in response schemas, `isAdmin()` in `session.ts`, and admin dashboard/profile routes), simplifying `getUser()` to return a plain username string (`string | null`).
 - Updated auth calls from `/users/*` to `/auth/*` and dropped unused packages (`i18n-iso-countries`, `swr`).
-- Replaced custom CSS classes and Material Symbols icons with Tailwind CSS utility classes.
 - Removed top-level `process.env` throws in `app/lib/config.ts` and `proxy.ts` (falling back safely at build time) so `next build` succeeds cleanly inside Docker without requiring runtime environment variables.
 
 ### CSV Input Formats
@@ -111,11 +110,11 @@ All CSV files are decoded with `utf-8-sig` (handling Excel UTF-8 BOM headers cle
   - **Mann–Whitney U** (`mann_whitney`): Non-parametric two-sided rank test, robust to non-normal distributions and outliers.
   - Zero-variance / constant genes are handled safely: `p = 1.0` when identical across groups and `p = 0.0` under Welch's t-test for distinct constant levels.
 - **Multiple testing correction:** **Benjamini–Hochberg FDR** (`statsmodels.stats.multitest.multipletests(..., method="fdr_bh")`), producing `adjusted_p_value` (`padj`).
-- **Interaction network:** Filters uploaded or sample edges to pairs where both genes meet `padj <= padj_threshold` and `|log2FC| >= lfc_threshold` (plus optional `min_score`), deduplicates undirected edges (retaining max score), drops self-loops, and renders in [Cytoscape.js](https://cytoscape.org/) with blue → neutral → red `log2FC` coloring.
+- **Interaction network:** Filters stored or newly uploaded edges to pairs where both genes meet `padj <= padj_threshold` and `|log2FC| >= lfc_threshold` (plus optional `min_score`), deduplicates undirected edges (retaining max score), drops self-loops, and renders in [Cytoscape.js](https://cytoscape.org/) with blue → neutral → red `log2FC` coloring. Sample runs preload `sample_data/interactions.csv` automatically, and uploaded edge lists are persisted on the run so thresholds can be adjusted without re-uploading.
 
 ### Database
 
-A lightweight **SQLite** database is used for storage (`users` and `analysis_runs`), stored as a _.db_ file inside the backend itself (`./data/omisearch.db`). Raw expression/annotation CSVs and serialized JSON results are stored on `AnalysisRun` so runs can be re-executed with different statistical options without re-uploading. The forward-looking alternative would be a dedicated PostgreSQL database hosted as a separate Docker service, though given the scope of this project, that would be overkill. My past [FastAPI project](https://github.com/aryobarzan/photo_classification-fastapi), from which I am re-using the authentication and user schema code, relied on a PostgreSQL database.
+A lightweight **SQLite** database is used for storage (`users` and `analysis_runs`), stored as a _.db_ file inside the backend itself (`./data/omisearch.db`). Raw expression, annotation, and optional interaction CSVs alongside serialized JSON results are stored on `AnalysisRun` so runs and networks can be re-evaluated with different options without re-uploading. The forward-looking alternative would be a dedicated PostgreSQL database hosted as a separate Docker service, though given the scope of this project, that would be overkill. My past [FastAPI project](https://github.com/aryobarzan/photo_classification-fastapi), from which I am re-using the authentication and user schema code, relied on a PostgreSQL database.
 
 ### Testing
 
@@ -136,7 +135,7 @@ Test coverage (**38 tests** across `backend/tests/analysis/` and `backend/tests/
 - **API integration tests (`backend/tests/api/` — 7 tests):**
   - `test_auth.py`: `/health`, `/.well-known/jwks.json`, seeded `demo` login, registration, `409` duplicate conflict, `401` invalid credentials & unauthenticated guards.
   - `test_analyses.py`: CSV upload, DGE run & Mann–Whitney re-run, summary list vs. detail results, `auto_run` validation, failed pending runs, and cross-user `404` isolation.
-  - `test_network_api.py`: `POST /analyses/sample` + `POST /analyses/{id}/network` (`use_sample=true`, custom edge upload, and `400` error cases).
+  - `test_network_api.py`: `POST /analyses/sample` (preloaded `has_interactions`) + `POST /analyses/{id}/network` (building from preloaded/persisted edge lists, custom edge upload, threshold-only re-runs, and non-destructive `400` error cases).
 
 #### Frontend
 
