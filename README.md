@@ -1,8 +1,29 @@
 # Omisearch
 
+- [Overview](#overview)
+- [Getting Started](#getting-started)
+- [Stack](#stack)
+  - [Authentication](#authentication)
+    - [Backend](#backend)
+    - [Frontend](#frontend)
+  - [UI \& Frontend Architecture](#ui--frontend-architecture)
+  - [CSV Input Formats](#csv-input-formats)
+  - [Statistical Methodology \& Network Filtering](#statistical-methodology--network-filtering)
+  - [Database](#database)
+  - [Testing](#testing)
+    - [Backend](#backend-1)
+    - [Frontend](#frontend-1)
+  - [Environment Variables](#environment-variables)
+- [Miscellaneous](#miscellaneous)
+  - [Backend (FastAPI)](#backend-fastapi)
+  - [Frontend (Next.js)](#frontend-nextjs)
+  - [Other](#other)
+
 ## Overview
 
-Web application that makes tabular omics **differential gene expression (DGE)** analysis and **gene–gene interaction network** exploration accessible to non-tech savvy users.
+**NOTE:** A one-page document on the main design decisions is available here: **[DESIGN_NOTES.md](DESIGN_NOTES.md)** or **[DESIGN_NOTES.pdf](DESIGN_NOTES.pdf)**. To test the app, see the short "Getting Started" section right below.
+
+Omisearch is a web application that makes tabular omics **differential gene expression (DGE)** analysis and **gene–gene interaction network** exploration accessible to non-tech savvy users.
 
 - Users can upload (drag-and-drop, browse, or paste raw CSV text) a gene expression matrix and sample annotations CSV.
   - Alternatively, they can launch the built-in simulated dataset in one click, which preloads both the DGE results and a gene–gene interaction network.
@@ -74,6 +95,16 @@ Authentication on the Next.js side is handled server-first using Server Actions,
 - Updated auth calls from `/users/*` to `/auth/*` and dropped unused packages (`i18n-iso-countries`, `swr`).
 - Removed top-level `process.env` throws in `app/lib/config.ts` and `proxy.ts` (falling back safely at build time) so `next build` succeeds cleanly inside Docker without requiring runtime environment variables.
 
+### UI & Frontend Architecture
+
+- **Material Design 3 & typography (`app/globals.css`, `app/components.css`):** Built around a custom Material Design 3 light-theme token layer paired with reusable component primitives (connected `.chip-group` option controls, `.run-card` lists, `.workbench-card` / `.workbench-dropzone` surfaces) and `Google Sans` + tabular `Google Sans Code` for aligned numeric columns.
+- **Next.js 16 & React 19 patterns:** Uses Next.js 16 `cacheComponents` with `<Suspense>` streaming skeletons so page shells render immediately while API data loads, alongside React 19 `useActionState` for Server Action form submissions and `useEffectEvent` for stable modal and Cytoscape event handlers.
+- **In-app statistical explainers (`InfoDialog.tsx`, `FdrInfoButton.tsx`):** Accessible modal dialogs (`role="dialog"`, `Escape` handling, focus restoration) placed right next to **Statistical Test**, **Data Scale**, and **FDR** explain Welch's t-test vs. Mann–Whitney U, log2 vs. linear fold-change formulas, and Benjamini–Hochberg correction in plain language.
+- **Domain-aware client-side CSV guardrails (`UploadForm.tsx`, `CsvDropzoneField.tsx`):**
+  - Cross-file sample ID matching between `expression.csv` column headers and `annotations.csv` rows before submission.
+  - Heuristic scale sanity checks warning when values `> 50` are marked as `log2` (likely unlogged linear counts) or when negative values are marked as linear.
+  - Data-governance reminder footnote prompting users to confirm permission before uploading sensitive datasets.
+
 ### CSV Input Formats
 
 All CSV files are decoded with `utf-8-sig` (handling Excel UTF-8 BOM headers cleanly) and capped at 10 MB per upload. Sample simulated files are bundled in `sample_data/` (reproducible via `python sample_data/generate_sample_data.py`, `seed=1`, using [MSigDB Hallmark gene symbols](https://www.gsea-msigdb.org/gsea/msigdb/human/collections.jsp#H) — [Liberzon et al., _Cell Syst._ 2015;1(6):417–425](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4707969/) — and [STRING-style confidence scores](https://string-db.org/help//getting_started/#data-settings)).
@@ -115,6 +146,9 @@ All CSV files are decoded with `utf-8-sig` (handling Excel UTF-8 BOM headers cle
 ### Database
 
 A lightweight **SQLite** database is used for storage (`users` and `analysis_runs`), stored as a _.db_ file inside the backend itself (`./data/omisearch.db`). Raw expression, annotation, and optional interaction CSVs alongside serialized JSON results are stored on `AnalysisRun` so runs and networks can be re-evaluated with different options without re-uploading. The forward-looking alternative would be a dedicated PostgreSQL database hosted as a separate Docker service, though given the scope of this project, that would be overkill. My past [FastAPI project](https://github.com/aryobarzan/photo_classification-fastapi), from which I am re-using the authentication and user schema code, relied on a PostgreSQL database.
+
+- **Per-user data isolation (`routes/analysis.py`):** Every `/analyses/*` query scopes by `user_id` and returns `404` (rather than `403`) when requesting another user's run ID, preventing account-level resource enumeration.
+- **Non-destructive network updates (`routes/analysis.py`):** Replacement `interactions.csv` uploads are parsed and validated before saving, ensuring a malformed upload (`400 Bad Request`) never overwrites a previously persisted valid network.
 
 ### Testing
 
