@@ -20,9 +20,9 @@
   - [Other](#other)
 - [Screenshots](#screenshots)
 
-## Overview
+**NOTE:** A one-page document on the main design decisions is available here: **[DESIGN_NOTES.md](DESIGN_NOTES.md)** or **[DESIGN_NOTES.pdf](DESIGN_NOTES.pdf)**. To test the app, see the short "[Getting Started](#getting-started)" section below.
 
-**NOTE:** A one-page document on the main design decisions is available here: **[DESIGN_NOTES.md](DESIGN_NOTES.md)** or **[DESIGN_NOTES.pdf](DESIGN_NOTES.pdf)**. To test the app, see the short "Getting Started" section right below.
+## Overview
 
 Omisearch is a web application that makes tabular omics **differential gene expression (DGE)** analysis and **gene–gene interaction network** exploration accessible to non-tech savvy users.
 
@@ -48,6 +48,11 @@ Afterwards, you can access the app:
 - `localhost:8000`: FastAPI backend, e.g., `localhost:8000/docs` for the generated OpenAPI documentation.
 
 Environment variables have sensible defaults, and the RSA keypair for JWT signing and verification is generated automatically, so no manual .env setup is required.
+
+<div align="center"><img src="./screenshots/_README_BANNER.png" alt="Upload form on the home page of Omisearch" width="600">
+<br>
+<sub><em>Upload form on the home page of Omisearch.</em></sub>
+</div>
 
 ## Stack
 
