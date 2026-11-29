@@ -18,6 +18,7 @@
   - [Backend (FastAPI)](#backend-fastapi)
   - [Frontend (Next.js)](#frontend-nextjs)
   - [Other](#other)
+- [Screenshots](#screenshots)
 
 ## Overview
 
@@ -220,3 +221,7 @@ A few packages were then manually updated from the default ones, specifically:
 ### Other
 
 - `.gitignore` was created via [https://www.toptal.com/developers/gitignore](https://www.toptal.com/developers/gitignore) for the languages/frameworks `python` and `nextjs`.
+
+## Screenshots
+
+Screenshots of the various pages of the frontend app can be found under [screenshots](/screenshots/)!
