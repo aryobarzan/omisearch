@@ -29,7 +29,7 @@ Omisearch is a web application that makes tabular omics **differential gene expr
 - Users can upload (drag-and-drop, browse, or paste raw CSV text) a gene expression matrix and sample annotations CSV.
   - Alternatively, they can launch the built-in simulated dataset in one click, which preloads both the DGE results and a gene–gene interaction network.
 - The output of the statistical tests can be filtered, sorted and exported.
-- The user can also explore interactions via color-coded network graphs, powered by Cytoscape.js interaction clusters.
+- The user can also explore interactions via color-coded network graphs, powered by [Cytoscape.js](https://js.cytoscape.org/) interaction clusters.
 
 ## Getting Started
 
@@ -103,7 +103,7 @@ Authentication on the Next.js side is handled server-first using Server Actions,
 
 ### UI & Frontend Architecture
 
-- **Material Design 3 & typography (`app/globals.css`, `app/components.css`):** Built around a custom Material Design 3 light-theme token layer paired with reusable component primitives (connected `.chip-group` option controls, `.run-card` lists, `.workbench-card` / `.workbench-dropzone` surfaces) and `Google Sans` + tabular `Google Sans Code` for aligned numeric columns.
+- **Material Design 3 & typography (`app/globals.css`, `app/components.css`):** Built around a custom [Material Design 3](https://m3.material.io/) light-theme token layer paired with reusable component primitives (connected `.chip-group` option controls, `.run-card` lists, `.workbench-card` / `.workbench-dropzone` surfaces) and the fonts `Google Sans` + tabular `Google Sans Code` for aligned numeric columns.
 - **Next.js 16 & React 19 patterns:** Uses Next.js 16 `cacheComponents` with `<Suspense>` streaming skeletons so page shells render immediately while API data loads, alongside React 19 `useActionState` for Server Action form submissions and `useEffectEvent` for stable modal and Cytoscape event handlers.
 - **In-app statistical explainers (`InfoDialog.tsx`, `FdrInfoButton.tsx`):** Accessible modal dialogs (`role="dialog"`, `Escape` handling, focus restoration) placed right next to **Statistical Test**, **Data Scale**, and **FDR** explain Welch's t-test vs. Mann–Whitney U, log2 vs. linear fold-change formulas, and Benjamini–Hochberg correction in plain language.
 - **Domain-aware client-side CSV guardrails & de-identification (`UploadForm.tsx`, `CsvDropzoneField.tsx`, `deidentify.ts`):**
