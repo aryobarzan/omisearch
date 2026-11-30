@@ -41,7 +41,7 @@ export function AuthShell({
               {footerPrompt}{" "}
               <Link
                 href={footerLinkHref}
-                className="font-semibold text-primary underline-offset-2 transition-colors hover:text-on-primary-fixed-variant hover:underline"
+                className="inline-block font-semibold text-primary underline-offset-2 transition-[color,opacity,transform] hover:text-on-primary-fixed-variant hover:underline active:scale-[0.98] active:text-on-primary-fixed active:opacity-75"
               >
                 {footerLinkLabel}
               </Link>

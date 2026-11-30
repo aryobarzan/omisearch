@@ -318,6 +318,17 @@ export default function UploadForm() {
           )}
         </div>
 
+        <p className="type-body-sm flex items-start gap-2 text-xs text-outline">
+          <ShieldAlert
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0 text-outline"
+          />
+          <span>
+            Please ensure you have permission to upload these datasets, and
+            avoid uploading personally identifiable information.
+          </span>
+        </p>
+
         <div className="flex flex-wrap items-center justify-between gap-space-md pt-2">
           <div className="min-h-5">
             {isPending && (
@@ -351,17 +362,6 @@ export default function UploadForm() {
 
         <ActionResultBanner state={state} />
       </form>
-
-      <p className="type-body-sm flex items-start gap-2 pt-4 text-xs text-outline">
-        <ShieldAlert
-          aria-hidden="true"
-          className="mt-0.5 size-3.5 shrink-0 text-outline"
-        />
-        <span>
-          Please ensure you have permission to upload these datasets, and avoid
-          uploading personally identifiable information.
-        </span>
-      </p>
     </section>
   );
 }

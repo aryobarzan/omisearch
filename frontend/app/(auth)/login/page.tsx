@@ -1,7 +1,7 @@
 "use client";
 
 import { login } from "@/app/lib/actions/auth";
-import { LoaderCircle, LogIn } from "lucide-react";
+import { Info, LoaderCircle, LogIn } from "lucide-react";
 import { startTransition, useActionState } from "react";
 import { useForm } from "react-hook-form";
 import { AuthField } from "../components/AuthField";
@@ -73,6 +73,15 @@ export default function LoginPage() {
             {errorMessage}
           </div>
         )}
+
+        <p className="type-body-sm flex items-center gap-2 text-xs text-outline">
+          <Info aria-hidden="true" className="size-3.5 shrink-0 text-outline" />
+          <span>
+            Prototype demo credentials:{" "}
+            <code className="font-mono text-on-surface-variant">demo</code> /{" "}
+            <code className="font-mono text-on-surface-variant">demo1234</code>.
+          </span>
+        </p>
 
         <button
           type="submit"

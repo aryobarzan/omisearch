@@ -21,8 +21,8 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <UploadForm />
       <SampleDatasetCard />
+      <UploadForm />
       <Suspense fallback={<RunsListSkeleton title="Recent Runs" />}>
         <RunsList limit={2} />
       </Suspense>
