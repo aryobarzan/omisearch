@@ -117,7 +117,7 @@ export function AuditTrailCard({ analysisId, events }: AuditTrailCardProps) {
   return (
     <section
       aria-label="Run audit trail and data lifecycle"
-      className="flex flex-col gap-3 rounded-2xl border border-ghost-border bg-surface-container-lowest/85 px-5 py-4"
+      className="flex flex-col gap-3 rounded-t-md rounded-b-2xl border border-ghost-border bg-surface-container-lowest/85 px-5 py-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button

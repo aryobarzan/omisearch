@@ -106,7 +106,7 @@ export function InputChecksumsCard({
   return (
     <section
       aria-label="Data provenance and input checksums"
-      className="flex flex-col gap-3 rounded-2xl border border-ghost-border bg-surface-container-lowest/85 px-5 py-4"
+      className="flex flex-col gap-3 rounded-t-2xl rounded-b-md border border-ghost-border bg-surface-container-lowest/85 px-5 py-4"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="flex flex-col gap-1">

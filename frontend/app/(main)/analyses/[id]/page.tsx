@@ -185,16 +185,18 @@ async function AnalysisDetailContent({
         </div>
       )}
 
-      <InputChecksumsCard
-        analysisId={run.id}
-        runName={run.name}
-        expressionSha256={run.expression_sha256}
-        annotationsSha256={run.annotations_sha256}
-        interactionsSha256={run.interactions_sha256}
-        hasInteractions={run.has_interactions}
-      />
+      <div className="flex flex-col gap-1">
+        <InputChecksumsCard
+          analysisId={run.id}
+          runName={run.name}
+          expressionSha256={run.expression_sha256}
+          annotationsSha256={run.annotations_sha256}
+          interactionsSha256={run.interactions_sha256}
+          hasInteractions={run.has_interactions}
+        />
 
-      <AuditTrailCard analysisId={run.id} events={auditEvents} />
+        <AuditTrailCard analysisId={run.id} events={auditEvents} />
+      </div>
     </div>
   );
 }
