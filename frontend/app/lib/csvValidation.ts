@@ -6,6 +6,10 @@ import {
   type CsvRow,
   type ValidationResult,
 } from "./csv";
+import {
+  detectExtraAnnotationColumns,
+  detectSuspiciousSampleIds,
+} from "./deidentify";
 
 export { MAX_CSV_BYTES, type ValidationResult };
 
@@ -19,6 +23,8 @@ export type ExpressionValidation = ValidationResult<{
 export type AnnotationsValidation = ValidationResult<{
   samples: string[];
   groups: [string, number][];
+  extraColumns: string[];
+  suspiciousSampleIds: string[];
 }>;
 
 export type InteractionsValidation = ValidationResult<{
@@ -74,7 +80,13 @@ export async function validateAnnotationsCsv(
     );
   }
 
-  return { ok: true, samples, groups };
+  return {
+    ok: true,
+    samples,
+    groups,
+    extraColumns: detectExtraAnnotationColumns(table.header),
+    suspiciousSampleIds: detectSuspiciousSampleIds(samples),
+  };
 }
 
 function validateExpressionRow(

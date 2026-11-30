@@ -198,3 +198,48 @@ def test_analysis_manifest_provenance(client: TestClient) -> None:
     assert env["python"]
     for pkg in ("fastapi", "numpy", "pandas", "scipy", "statsmodels"):
         assert env["packages"][pkg] and env["packages"][pkg] != "unknown"
+
+
+def test_upload_minimizes_extra_annotation_columns(client: TestClient) -> None:
+    """Verify extra clinical/PII columns in annotations.csv are stripped before DB storage."""
+    headers = register_and_get_headers(client, "alice")
+    ann_with_phi = (
+        "sample,group,patient_name,dob,mrn\n"
+        "C1,control,Jane Doe,1980-05-01,MRN10001\n"
+        "C2,control,John Roe,1975-08-19,MRN10002\n"
+        "C3,control,Pat Kim,1992-03-11,MRN10003\n"
+        "C4,control,Sam Lee,1988-12-30,MRN10004\n"
+        "T1,treated,Alex Wu,1984-07-07,MRN10005\n"
+        "T2,treated,Chris Po,1991-09-14,MRN10006\n"
+        "T3,treated,Dana Lin,1978-02-25,MRN10007\n"
+        "T4,treated,Evan Cho,1986-11-09,MRN10008\n"
+    )
+    expected_minimized_csv = (
+        "sample,group\n"
+        "C1,control\n"
+        "C2,control\n"
+        "C3,control\n"
+        "C4,control\n"
+        "T1,treated\n"
+        "T2,treated\n"
+        "T3,treated\n"
+        "T4,treated\n"
+    )
+    expected_minimized_sha = hashlib.sha256(
+        expected_minimized_csv.encode("utf-8")
+    ).hexdigest()
+
+    upload_res = client.post(
+        "/analyses/upload",
+        headers=headers,
+        data={"name": "Clinical Cohort", "auto_run": "true"},
+        files={
+            "expression_file": ("expression.csv", VALID_EXPR_CSV, "text/csv"),
+            "annotations_file": ("annotations.csv", ann_with_phi, "text/csv"),
+        },
+    )
+    assert upload_res.status_code == 201, upload_res.text
+    created = upload_res.json()
+    assert created["status"] == "completed"
+    # Stored checksum must match the minimized `sample,group` CSV, not the raw PHI-bearing upload
+    assert created["annotations_sha256"] == expected_minimized_sha

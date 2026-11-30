@@ -106,9 +106,11 @@ Authentication on the Next.js side is handled server-first using Server Actions,
 - **Material Design 3 & typography (`app/globals.css`, `app/components.css`):** Built around a custom Material Design 3 light-theme token layer paired with reusable component primitives (connected `.chip-group` option controls, `.run-card` lists, `.workbench-card` / `.workbench-dropzone` surfaces) and `Google Sans` + tabular `Google Sans Code` for aligned numeric columns.
 - **Next.js 16 & React 19 patterns:** Uses Next.js 16 `cacheComponents` with `<Suspense>` streaming skeletons so page shells render immediately while API data loads, alongside React 19 `useActionState` for Server Action form submissions and `useEffectEvent` for stable modal and Cytoscape event handlers.
 - **In-app statistical explainers (`InfoDialog.tsx`, `FdrInfoButton.tsx`):** Accessible modal dialogs (`role="dialog"`, `Escape` handling, focus restoration) placed right next to **Statistical Test**, **Data Scale**, and **FDR** explain Welch's t-test vs. Mann–Whitney U, log2 vs. linear fold-change formulas, and Benjamini–Hochberg correction in plain language.
-- **Domain-aware client-side CSV guardrails (`UploadForm.tsx`, `CsvDropzoneField.tsx`):**
+- **Domain-aware client-side CSV guardrails & de-identification (`UploadForm.tsx`, `CsvDropzoneField.tsx`, `deidentify.ts`):**
   - Cross-file sample ID matching between `expression.csv` column headers and `annotations.csv` rows before submission.
   - Heuristic scale sanity checks warning when values `> 50` are marked as `log2` (likely unlogged linear counts) or when negative values are marked as linear.
+  - Proactive warnings when `annotations.csv` contains extra metadata columns beyond `sample,group` or direct-identifier patterns in sample IDs (emails, SSN-like strings, DOB dates, MRN prefixes).
+  - Optional **browser-side sample ID pseudonymization** toggle that rewrites sample IDs (`SAMP_001`, `SAMP_002`, …) consistently across both CSVs and strips extra annotation columns in browser memory before upload, with an optional local-only `sample_id_mapping.csv` key map download.
   - Data-governance reminder footnote prompting users to confirm permission before uploading sensitive datasets.
 
 ### CSV Input Formats
@@ -155,7 +157,8 @@ A lightweight **SQLite** database is used for storage (`users` and `analysis_run
 
 - **Per-user data isolation (`routes/analysis.py`):** Every `/analyses/*` query scopes by `user_id` and returns `404` (rather than `403`) when requesting another user's run ID, preventing account-level resource enumeration.
 - **Non-destructive network updates (`routes/analysis.py`):** Replacement `interactions.csv` uploads are parsed and validated before saving, ensuring a malformed upload (`400 Bad Request`) never overwrites a previously persisted valid network.
-- **Data integrity:** The SHA-256 checksum of each ingested CSV (expression, annotations, interactions) is stored alongside each analysis run in the database, to support data provenance and integrity verification by the user. These checksums are displayed at the bottom of of each analysis detail page of the frontend website.
+- **De-identification & data minimization (`analysis/deidentify.py`, `routes/analysis.py`):** Uploaded `annotations.csv` files are minimized on ingest to retain only `sample,group`, thus discarding any extra clinical columns before SQLite persistence (recomputing `annotations_sha256` against the minimized bytes) and logging count-only warnings if sample IDs match direct-identifier patterns.
+- **Data integrity & provenance (`GET /analyses/{id}/manifest`, `InputChecksumsCard.tsx`):** The SHA-256 checksum of each ingested CSV (expression, annotations, interactions) is stored alongside each analysis run and displayed at the bottom of each analysis detail page. Users can also export a one-click **`manifest.json` provenance record** (inspired by [IEEE 2791-2020 BioCompute Objects](https://docs.biocomputeobject.org/)) containing input/output SHA-256 digests (`results_sha256`), exact statistical parameters and fold-change formula, UTC timestamps, and runtime Python/scientific library versions (`numpy`, `pandas`, `scipy`, `statsmodels`, `fastapi`).
 
 ### Testing
 
@@ -168,14 +171,15 @@ cd backend
 uv run pytest -v
 ```
 
-Test coverage (**38 tests** across `backend/tests/analysis/` and `backend/tests/api/`):
+Test coverage (**44 tests** across `backend/tests/analysis/` and `backend/tests/api/`):
 
-- **Analysis unit tests (`backend/tests/analysis/` — 31 tests):**
+- **Analysis unit tests (`backend/tests/analysis/` — 35 tests):**
   - **DGE (`test_dge.py`, 19 tests):** Welch's t-test, Mann–Whitney U, constant/zero-variance genes, linear-scale `log2FC` with pseudocount, Benjamini–Hochberg FDR vs. `statsmodels`, control-alias ordering & `reference_group` override, 13 `DGEValidationError` cases, and `sample_data/` integration.
   - **Interaction Network (`test_network.py`, 12 tests):** Threshold filtering, undirected edge deduplication (max score), self-loop removal, `include_isolated`, `min_score`, 2-column edge lists without `score`, 7 `NetworkValidationError` cases, and `sample_data/` monotonic pruning.
-- **API integration tests (`backend/tests/api/` — 7 tests):**
+  - **De-identification (`test_deidentify.py`, 4 tests):** Extra clinical column stripping, byte-exact preservation of clean `sample,group` CSVs, pass-through on missing required columns, and direct-identifier sample ID heuristics.
+- **API integration tests (`backend/tests/api/` — 9 tests):**
   - `test_auth.py`: `/health`, `/.well-known/jwks.json`, seeded `demo` login, registration, `409` duplicate conflict, `401` invalid credentials & unauthenticated guards.
-  - `test_analyses.py`: CSV upload, DGE run & Mann–Whitney re-run, summary list vs. detail results, `auto_run` validation, failed pending runs, and cross-user `404` isolation.
+  - `test_analyses.py`: CSV upload, annotation column minimization, DGE run & Mann–Whitney re-run, summary list vs. detail results, `GET /analyses/{id}/manifest` provenance export, `auto_run` validation, failed pending runs, and cross-user `404` isolation.
   - `test_network_api.py`: `POST /analyses/sample` (preloaded `has_interactions`) + `POST /analyses/{id}/network` (building from preloaded/persisted edge lists, custom edge upload, threshold-only re-runs, and non-destructive `400` error cases).
 
 #### Frontend

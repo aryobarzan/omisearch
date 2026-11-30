@@ -10,7 +10,17 @@ import {
   type AnnotationsValidation,
   type ExpressionValidation,
 } from "@/app/lib/csvValidation";
-import { Dna, LoaderCircle, ShieldAlert, Table } from "lucide-react";
+import {
+  downloadPseudonymMappingCsv,
+  pseudonymizeUploadFiles,
+} from "@/app/lib/deidentify";
+import {
+  Dna,
+  LoaderCircle,
+  ShieldAlert,
+  ShieldCheck,
+  Table,
+} from "lucide-react";
 import { useActionState, useId, useMemo, useRef, useState } from "react";
 import { AnalysisOptions, type TestMethod } from "./AnalysisOptions";
 import { CsvDropzoneField, type FieldValidation } from "../CsvDropzoneField";
@@ -30,10 +40,15 @@ export default function UploadForm() {
   const [annCheck, setAnnCheck] = useState<AnnotationsValidation | null>(null);
   const [testMethod, setTestMethod] = useState<TestMethod>("welch_t");
   const [isLog2, setIsLog2] = useState(true);
+  const [pseudonymize, setPseudonymize] = useState(false);
+  const [downloadMapping, setDownloadMapping] = useState(true);
+  const [deidentifyError, setDeidentifyError] = useState<string | null>(null);
 
   const exprSeq = useRef(0);
   const annSeq = useRef(0);
   const nameInputId = useId();
+  const pseudonymizeInputId = useId();
+  const downloadMappingInputId = useId();
 
   async function handleExpressionFile(file: File | null) {
     setExprFile(file);
@@ -61,17 +76,41 @@ export default function UploadForm() {
     }
   }
 
-  function handleSubmit(formData: FormData) {
-    if (exprFile) {
-      formData.set("expression_file", exprFile);
+  async function handleSubmit(formData: FormData) {
+    setDeidentifyError(null);
+
+    if (pseudonymize && exprFile && annFile) {
+      try {
+        const result = await pseudonymizeUploadFiles(exprFile, annFile);
+        formData.set("expression_file", result.expressionFile);
+        formData.set("annotations_file", result.annotationsFile);
+        if (downloadMapping && result.mapping.length > 0) {
+          const runName =
+            String(formData.get("name") ?? "").trim() ||
+            exprFile.name.replace(/\.csv$/i, "");
+          downloadPseudonymMappingCsv(result.mapping, runName);
+        }
+      } catch (err) {
+        setDeidentifyError(
+          err instanceof Error
+            ? err.message
+            : "Could not pseudonymize CSV files before upload.",
+        );
+        return;
+      }
     } else {
-      formData.delete("expression_file");
+      if (exprFile) {
+        formData.set("expression_file", exprFile);
+      } else {
+        formData.delete("expression_file");
+      }
+      if (annFile) {
+        formData.set("annotations_file", annFile);
+      } else {
+        formData.delete("annotations_file");
+      }
     }
-    if (annFile) {
-      formData.set("annotations_file", annFile);
-    } else {
-      formData.delete("annotations_file");
-    }
+
     formAction(formData);
   }
 
@@ -96,6 +135,29 @@ export default function UploadForm() {
     exprCheck?.ok && isLog2 && exprCheck.maxValue > 50
       ? `Expression values reach up to ${exprCheck.maxValue.toFixed(1)} — double-check whether this file is linear-scale rather than log2-transformed.`
       : null;
+
+  const deidentifyWarning = useMemo(() => {
+    if (!annCheck?.ok) return null;
+    const notes: string[] = [];
+    if (annCheck.suspiciousSampleIds.length > 0 && !pseudonymize) {
+      notes.push(
+        `${annCheck.suspiciousSampleIds.length} sample ID(s) look like direct identifiers (e.g. email, date, or MRN) — enable browser pseudonymization below before uploading.`,
+      );
+    }
+    if (annCheck.extraColumns.length > 0) {
+      const preview = annCheck.extraColumns.slice(0, 4).join(", ");
+      const suffix =
+        annCheck.extraColumns.length > 4
+          ? ` (+${annCheck.extraColumns.length - 4} more)`
+          : "";
+      notes.push(
+        `Extra annotation column(s) detected (${preview}${suffix}) — only 'sample' and 'group' will be retained.`,
+      );
+    }
+    return notes.length > 0 ? notes.join(" ") : null;
+  }, [annCheck, pseudonymize]);
+
+  const activeWarning = deidentifyWarning ?? log2ScaleWarning;
 
   const hasHardError =
     (exprCheck !== null && !exprCheck.ok) ||
@@ -189,8 +251,8 @@ export default function UploadForm() {
         </div>
 
         <ValidationBanners
-          hardError={crossFileError ?? linearNegativeError}
-          warning={hasHardError ? null : log2ScaleWarning}
+          hardError={deidentifyError ?? crossFileError ?? linearNegativeError}
+          warning={hasHardError ? null : activeWarning}
         />
 
         <AnalysisOptions
@@ -200,6 +262,61 @@ export default function UploadForm() {
           onIsLog2Change={setIsLog2}
           disabled={isPending}
         />
+
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-ghost-border bg-surface-container-low/55 px-4 py-3.5">
+          <label
+            htmlFor={pseudonymizeInputId}
+            className="flex cursor-pointer items-start gap-2.5"
+          >
+            <input
+              id={pseudonymizeInputId}
+              type="checkbox"
+              checked={pseudonymize}
+              onChange={(e) => setPseudonymize(e.target.checked)}
+              disabled={isPending}
+              className="mt-0.5 size-4 shrink-0 accent-primary"
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className="type-label-lg inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                <ShieldCheck
+                  aria-hidden="true"
+                  className="size-3.5 text-primary"
+                />
+                <span>
+                  Pseudonymize sample IDs (
+                  <code className="font-mono font-normal">SAMP_001</code>,{" "}
+                  <code className="font-mono font-normal">SAMP_002</code>…)
+                </span>
+              </span>
+              <span className="type-body-sm text-xs text-on-surface-variant">
+                Rewrites sample IDs across both CSVs and strips extra annotation
+                columns before transmission to server so raw identifiers never
+                leave your browser.
+              </span>
+            </span>
+          </label>
+
+          {pseudonymize && (
+            <label
+              htmlFor={downloadMappingInputId}
+              className="ml-6.5 flex cursor-pointer items-center gap-2 text-xs text-on-surface-variant"
+            >
+              <input
+                id={downloadMappingInputId}
+                type="checkbox"
+                checked={downloadMapping}
+                onChange={(e) => setDownloadMapping(e.target.checked)}
+                disabled={isPending}
+                className="size-3.5 shrink-0 accent-primary"
+              />
+              <span>
+                Download local-only ID key map (
+                <code className="font-mono">sample_id_mapping.csv</code>) on
+                upload
+              </span>
+            </label>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-space-md pt-2">
           <div className="min-h-5">

@@ -1,13 +1,15 @@
+import hashlib
+import logging
+import platform
 from datetime import datetime, timezone
 from functools import lru_cache
-import hashlib
 from importlib import metadata as importlib_metadata
 from os import getenv
 from pathlib import Path
-import platform
 from typing import Annotated
 
 import crud.analysis as crud_analysis
+from analysis.deidentify import minimize_annotations_csv
 from analysis.dge import (
     DEFAULT_EPSILON,
     DGEValidationError,
@@ -36,6 +38,7 @@ from schemas.analysis import (
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/analyses", tags=["analyses"])
+logger = logging.getLogger(__name__)
 
 MAX_CSV_BYTES = 10 * 1024 * 1024  # 10 MB
 MANIFEST_TRACKED_PACKAGES = ("fastapi", "numpy", "pandas", "scipy", "statsmodels")
@@ -160,6 +163,23 @@ async def upload_analysis(
     annotations_csv, annotations_sha256 = await _read_upload_csv(
         annotations_file, "Annotations"
     )
+
+    # Data minimization: strip any extra clinical columns beyond `sample,group` before storage.
+    minimization = minimize_annotations_csv(annotations_csv)
+    if minimization.was_minimized:
+        annotations_csv = minimization.csv_text
+        annotations_sha256 = hashlib.sha256(annotations_csv.encode("utf-8")).hexdigest()
+        logger.info(
+            "Stripped %d extra metadata column(s) from annotations CSV on upload (user_id=%s).",
+            len(minimization.dropped_columns),
+            current_user.id,
+        )
+    if minimization.suspicious_sample_ids:
+        logger.warning(
+            "Detected %d potentially identifiable sample ID(s) in uploaded annotations (user_id=%s).",
+            len(minimization.suspicious_sample_ids),
+            current_user.id,
+        )
 
     dge_result = None
     if auto_run:
