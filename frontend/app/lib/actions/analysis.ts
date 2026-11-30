@@ -208,5 +208,8 @@ export async function buildAnalysisNetwork(
   }
 
   const network = (await response.json()) as NetworkResponse;
+  if (hasUploadedFile) {
+    revalidatePath(`/analyses/${analysisId}`);
+  }
   return { status: "success", network };
 }

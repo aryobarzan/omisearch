@@ -37,7 +37,7 @@ export function ExpressionSummaryCard({
   const segments: SummarySegment[] = [
     {
       key: "down",
-      label: "Downregulated",
+      label: "Down-regulated",
       subtitle: "log2FC < 0, padj ≤ 0.05",
       count: sigDown,
       barClass: "bg-fc-down",
@@ -67,7 +67,7 @@ export function ExpressionSummaryCard({
     },
     {
       key: "up",
-      label: "Upregulated",
+      label: "Up-regulated",
       subtitle: "log2FC > 0, padj ≤ 0.05",
       count: sigUp,
       barClass: "bg-fc-up",
@@ -113,7 +113,9 @@ export function ExpressionSummaryCard({
       {/* Material 3 Expressive segmented pill bar */}
       <div
         role="img"
-        aria-label={segments.map((s) => `${s.count} ${s.label.toLowerCase()}`).join(", ")}
+        aria-label={segments
+          .map((s) => `${s.count} ${s.label.toLowerCase()}`)
+          .join(", ")}
         className="flex h-3 w-full items-center gap-1"
       >
         {segments.map(

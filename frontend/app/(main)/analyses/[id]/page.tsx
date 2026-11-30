@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { TEST_LABELS } from "../../runs/runFormatting";
+import { InputChecksumsCard } from "./InputChecksumsCard";
 import NetworkView from "./network-view/NetworkView";
 import ResultsTable from "./results-table/ResultsTable";
 import { ExpressionSummaryCard } from "./summary/ExpressionSummaryCard";
@@ -168,6 +169,13 @@ async function AnalysisDetailContent({
           results yet.
         </div>
       )}
+
+      <InputChecksumsCard
+        expressionSha256={run.expression_sha256}
+        annotationsSha256={run.annotations_sha256}
+        interactionsSha256={run.interactions_sha256}
+        hasInteractions={run.has_interactions}
+      />
     </div>
   );
 }
