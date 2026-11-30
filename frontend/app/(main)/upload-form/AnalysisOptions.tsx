@@ -108,8 +108,8 @@ export function AnalysisOptions({
             matrix is already log2-transformed or still on a linear scale.
           </p>
           <div className="type-metric-sm rounded-xl border border-ghost-border-strong bg-surface-container-lowest p-3 leading-relaxed text-on-surface">
-            <div>Linear scale: log2FC = log2((mean_b + ε) / (mean_a + ε))</div>
             <div>Log2 scale: log2FC = mean_b − mean_a</div>
+            <div>Linear scale: log2FC = log2((mean_b + ε) / (mean_a + ε))</div>
           </div>
         </div>
       </InfoDialog>
