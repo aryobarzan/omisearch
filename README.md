@@ -155,6 +155,7 @@ A lightweight **SQLite** database is used for storage (`users` and `analysis_run
 
 - **Per-user data isolation (`routes/analysis.py`):** Every `/analyses/*` query scopes by `user_id` and returns `404` (rather than `403`) when requesting another user's run ID, preventing account-level resource enumeration.
 - **Non-destructive network updates (`routes/analysis.py`):** Replacement `interactions.csv` uploads are parsed and validated before saving, ensuring a malformed upload (`400 Bad Request`) never overwrites a previously persisted valid network.
+- **Data integrity:** The SHA-256 checksum of each ingested CSV (expression, annotations, interactions) is stored alongside each analysis run in the database, to support data provenance and integrity verification by the user. These checksums are displayed at the bottom of of each analysis detail page of the frontend website.
 
 ### Testing
 
@@ -204,7 +205,10 @@ All environment variables are optional and have defaults so `docker compose up -
 
 ### Backend (FastAPI)
 
-FastAPI backend project was set up under `/backend` with a `requirements.txt`.
+FastAPI backend project was set up under `/backend`, with the 3rd-party packages defined in `requirements.in`. To ensure exact version pinning, `requirements.txt` was generated from `requirements.in` using `uv pip compile backend/requirements.in -o backend/requirements.txt --universal --generate-hashes`:
+
+- `--universal`: ensure compatibility for all platforms (Windows, Linux, macOS)
+- `--generate-hashes`: record SHA-256 package hashes in `requirements.txt` so `pip` verifies downloaded wheels/archives during install
 
 ### Frontend (Next.js)
 
@@ -219,12 +223,13 @@ pnpm create next-app@16 frontend --ts --tailwind --eslint --app --no-src-dir --i
 
 A few packages were then manually updated from the default ones, specifically:
 
-- `typescript`: ^5 -> ^6
-- `@types/node`: ^20 -> ^24
-- `eslint`: 9.39.5 -> ^10
+- `typescript`: ^5 -> ^6.0.3
+- `@types/node`: ^20 -> ^24.19.2
+- `eslint`: 9.39.5 -> ^10.16.0
 
 ### Other
 
+- The base Docker images (`python:3.15-slim` and `node:24-alpine`) are pinned in each `Dockerfile` by their immutable SHA-256 manifest digests, fetched via `docker buildx imagetools inspect <image-name:image-version> --format "{{.Manifest.Digest}}"`.
 - `.gitignore` was created via [https://www.toptal.com/developers/gitignore](https://www.toptal.com/developers/gitignore) for the languages/frameworks `python` and `nextjs`.
 
 ## Screenshots
