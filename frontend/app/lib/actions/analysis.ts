@@ -18,6 +18,10 @@ export type NetworkActionState =
   | { status: "error"; message: string }
   | { status: "success"; network: NetworkResponse };
 
+export type ManifestActionResult =
+  | { status: "error"; message: string }
+  | { status: "success"; manifest: Record<string, unknown> };
+
 async function extractErrorDetail(
   response: Response,
   fallback: string,
@@ -212,4 +216,34 @@ export async function buildAnalysisNetwork(
     revalidatePath(`/analyses/${analysisId}`);
   }
   return { status: "success", network };
+}
+
+export async function fetchAnalysisManifest(
+  analysisId: number,
+): Promise<ManifestActionResult> {
+  if (!Number.isInteger(analysisId) || analysisId <= 0) {
+    return { status: "error", message: "Invalid analysis ID." };
+  }
+
+  let response: Response;
+  try {
+    response = await apiFetch(`/analyses/${analysisId}/manifest`, {
+      // Always fetch fresh: manifest checksums/parameters change on re-runs or network uploads, and `generated_at` is stamped per export.
+      cache: "no-store",
+    });
+  } catch (err) {
+    unstable_rethrow(err);
+    return { status: "error", message: "Could not reach the server." };
+  }
+
+  if (!response.ok) {
+    const detail = await extractErrorDetail(
+      response,
+      `Failed to export manifest (HTTP ${response.status}).`,
+    );
+    return { status: "error", message: detail };
+  }
+
+  const manifest = (await response.json()) as Record<string, unknown>;
+  return { status: "success", manifest };
 }

@@ -171,6 +171,8 @@ async function AnalysisDetailContent({
       )}
 
       <InputChecksumsCard
+        analysisId={run.id}
+        runName={run.name}
         expressionSha256={run.expression_sha256}
         annotationsSha256={run.annotations_sha256}
         interactionsSha256={run.interactions_sha256}

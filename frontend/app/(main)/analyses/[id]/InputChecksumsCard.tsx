@@ -1,9 +1,12 @@
 "use client";
 
-import { Check, Copy, ShieldCheck } from "lucide-react";
+import { fetchAnalysisManifest } from "@/app/lib/actions/analysis";
+import { Check, Copy, Download, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 interface InputChecksumsCardProps {
+  analysisId: number;
+  runName: string;
   expressionSha256: string | null;
   annotationsSha256: string | null;
   interactionsSha256: string | null;
@@ -17,13 +20,40 @@ interface ChecksumRow {
   emptyLabel: string;
 }
 
+function downloadManifestJson(
+  manifest: Record<string, unknown>,
+  runName: string,
+  analysisId: number,
+): void {
+  const blob = new Blob([`${JSON.stringify(manifest, null, 2)}\n`], {
+    type: "application/json;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const slug =
+    runName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "") || `run_${analysisId}`;
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${slug}_manifest.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function InputChecksumsCard({
+  analysisId,
+  runName,
   expressionSha256,
   annotationsSha256,
   interactionsSha256,
   hasInteractions,
 }: InputChecksumsCardProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const rows: ChecksumRow[] = [
     {
@@ -56,26 +86,64 @@ export function InputChecksumsCard({
     } catch {}
   }
 
+  async function handleDownloadManifest() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const result = await fetchAnalysisManifest(analysisId);
+      if (result.status === "error") {
+        setExportError(result.message);
+        return;
+      }
+      downloadManifestJson(result.manifest, runName, analysisId);
+    } catch {
+      setExportError("Could not download provenance manifest.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <section
-      aria-label="Input file checksums"
+      aria-label="Data provenance and input checksums"
       className="flex flex-col gap-3 rounded-2xl border border-ghost-border bg-surface-container-lowest/85 px-5 py-4"
     >
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-1.5">
-          <ShieldCheck
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-outline"
-          />
-          <h2 className="type-label-sm text-on-surface-variant">
-            Input Checksums (SHA-256)
-          </h2>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-outline"
+            />
+            <h2 className="type-label-sm text-on-surface-variant">
+              Provenance &amp; Input Checksums (SHA-256)
+            </h2>
+          </div>
+          <p className="type-body-sm text-xs text-outline">
+            Cryptographic fingerprints of your uploaded CSV files and full run
+            provenance record (parameters, output digest, and runtime library
+            versions) for reproducibility.
+          </p>
         </div>
-        <p className="type-body-sm text-xs text-outline">
-          Cryptographic fingerprints of your uploaded CSV files, used to verify
-          data integrity and confirm exact input reproducibility across runs.
-        </p>
+
+        <button
+          type="button"
+          onClick={handleDownloadManifest}
+          disabled={exporting}
+          className="outlined-filled-button shrink-0 self-start px-3.5 py-2 text-xs"
+        >
+          <Download aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>
+            {exporting ? "Exporting..." : "Download Provenance Manifest"}
+          </span>
+        </button>
       </div>
+
+      {exportError && (
+        <p role="alert" className="type-body-sm text-xs text-error">
+          {exportError}
+        </p>
+      )}
 
       <dl className="divide-y divide-ghost-border rounded-xl border border-ghost-border bg-surface-container-low/45">
         {rows.map((row) => {

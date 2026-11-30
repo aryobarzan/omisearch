@@ -121,6 +121,10 @@ def test_user_isolation(client: TestClient) -> None:
     assert client.get("/analyses", headers=bob_headers).json() == []
     assert client.get(f"/analyses/{alice_run_id}", headers=bob_headers).status_code == 404
     assert (
+        client.get(f"/analyses/{alice_run_id}/manifest", headers=bob_headers).status_code
+        == 404
+    )
+    assert (
         client.post(f"/analyses/{alice_run_id}/run", headers=bob_headers).status_code
         == 404
     )
@@ -132,3 +136,65 @@ def test_user_isolation(client: TestClient) -> None:
         ).status_code
         == 404
     )
+
+
+def test_analysis_manifest_provenance(client: TestClient) -> None:
+    """Verify GET /analyses/{id}/manifest returns input/output checksums, parameters, and runtime versions."""
+    headers = register_and_get_headers(client, "alice")
+    expected_expr_sha = hashlib.sha256(VALID_EXPR_CSV.encode("utf-8")).hexdigest()
+    expected_ann_sha = hashlib.sha256(VALID_ANN_CSV.encode("utf-8")).hexdigest()
+
+    # Create a pending run first (linear scale to verify formula + pseudocount_eps)
+    upload_res = client.post(
+        "/analyses/upload",
+        headers=headers,
+        data={"name": "Linear Study", "test_method": "welch_t", "is_log2": "false"},
+        files={
+            "expression_file": ("expression.csv", VALID_EXPR_CSV, "text/csv"),
+            "annotations_file": ("annotations.csv", VALID_ANN_CSV, "text/csv"),
+        },
+    )
+    assert upload_res.status_code == 201
+    run_id = upload_res.json()["id"]
+
+    # Pending manifest has input checksums but no output digest yet
+    pending_res = client.get(f"/analyses/{run_id}/manifest", headers=headers)
+    assert pending_res.status_code == 200, pending_res.text
+    pending_manifest = pending_res.json()
+    assert pending_manifest["manifest_version"] == "1.0"
+    assert pending_manifest["application"] == "Omisearch"
+    assert pending_manifest["run"]["id"] == run_id
+    assert pending_manifest["run"]["status"] == "pending"
+    assert pending_manifest["inputs"]["expression_csv_sha256"] == expected_expr_sha
+    assert pending_manifest["inputs"]["annotations_csv_sha256"] == expected_ann_sha
+    assert pending_manifest["inputs"]["interactions_csv_sha256"] is None
+    assert pending_manifest["inputs"]["has_interactions"] is False
+    assert pending_manifest["parameters"]["is_log2"] is False
+    assert "eps" in pending_manifest["parameters"]["fold_change_formula"]
+    assert pending_manifest["parameters"]["fdr_method"] == "fdr_bh"
+    assert pending_manifest["outputs"]["results_sha256"] is None
+
+    # Run DGE and verify completed manifest includes output SHA-256, groups, and library versions
+    run_res = client.post(f"/analyses/{run_id}/run", headers=headers)
+    assert run_res.status_code == 200
+
+    completed_res = client.get(f"/analyses/{run_id}/manifest", headers=headers)
+    assert completed_res.status_code == 200, completed_res.text
+    manifest = completed_res.json()
+    assert manifest["run"]["status"] == "completed"
+    assert manifest["generated_at"].endswith("Z")
+    assert manifest["run"]["created_at"].endswith("Z")
+    assert manifest["parameters"]["group_a"] == "control"
+    assert manifest["parameters"]["group_b"] == "treated"
+    assert manifest["parameters"]["n_group_a"] == 4
+    assert manifest["parameters"]["n_group_b"] == 4
+    assert manifest["outputs"]["total_genes"] == 3
+    assert manifest["outputs"]["significant_genes"] == 2
+    assert manifest["outputs"]["dropped_genes"] == 0
+    results_sha = manifest["outputs"]["results_sha256"]
+    assert isinstance(results_sha, str) and len(results_sha) == 64
+
+    env = manifest["environment"]
+    assert env["python"]
+    for pkg in ("fastapi", "numpy", "pandas", "scipy", "statsmodels"):
+        assert env["packages"][pkg] and env["packages"][pkg] != "unknown"

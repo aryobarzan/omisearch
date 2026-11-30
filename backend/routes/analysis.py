@@ -1,10 +1,19 @@
+from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
+from importlib import metadata as importlib_metadata
 from os import getenv
 from pathlib import Path
+import platform
 from typing import Annotated
 
 import crud.analysis as crud_analysis
-from analysis.dge import DGEValidationError, TestMethod, run_dge_from_csv
+from analysis.dge import (
+    DEFAULT_EPSILON,
+    DGEValidationError,
+    TestMethod,
+    run_dge_from_csv,
+)
 from analysis.network import NetworkValidationError, build_interaction_network_from_csv
 from core.dependencies import get_current_user
 from database.session import get_db
@@ -12,10 +21,16 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from models.analysis import AnalysisRun, AnalysisStatus
 from models.user import User
 from schemas.analysis import (
+    AnalysisManifestSchema,
     AnalysisRunDetailSchema,
     AnalysisRunRequestSchema,
     AnalysisRunSummarySchema,
     AnalysisSampleCreateSchema,
+    ManifestEnvironmentSchema,
+    ManifestInputsSchema,
+    ManifestOutputsSchema,
+    ManifestParametersSchema,
+    ManifestRunSchema,
     NetworkResponseSchema,
 )
 from sqlalchemy.orm import Session
@@ -23,6 +38,22 @@ from sqlalchemy.orm import Session
 router = APIRouter(prefix="/analyses", tags=["analyses"])
 
 MAX_CSV_BYTES = 10 * 1024 * 1024  # 10 MB
+MANIFEST_TRACKED_PACKAGES = ("fastapi", "numpy", "pandas", "scipy", "statsmodels")
+
+
+@lru_cache(maxsize=1)
+def _get_runtime_environment() -> ManifestEnvironmentSchema:
+    """Collect Python and core scientific library versions for provenance manifests."""
+    packages: dict[str, str] = {}
+    for pkg in MANIFEST_TRACKED_PACKAGES:
+        try:
+            packages[pkg] = importlib_metadata.version(pkg)
+        except importlib_metadata.PackageNotFoundError:
+            packages[pkg] = "unknown"
+    return ManifestEnvironmentSchema(
+        python=platform.python_version(),
+        packages=packages,
+    )
 
 
 def _get_sample_data_dir() -> Path:
@@ -235,6 +266,64 @@ def get_analysis(
 ):
     """Retrieve full detail (including per-gene DGE `results`) for a single owned analysis run."""
     return _get_user_run(db, analysis_id, current_user.id)
+
+
+@router.get("/{analysis_id}/manifest", response_model=AnalysisManifestSchema)
+def get_analysis_manifest(
+    analysis_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return a structured provenance manifest (checksums, parameters, outputs, runtime versions) for a run."""
+    run = _get_user_run(db, analysis_id, current_user.id)
+
+    fold_change_formula = (
+        "mean(group_b) - mean(group_a)"
+        if run.is_log2
+        else "log2((mean(group_b) + eps) / (mean(group_a) + eps))"
+    )
+    results_sha256 = (
+        hashlib.sha256(run.results_json.encode("utf-8")).hexdigest()
+        if run.results_json
+        else None
+    )
+
+    return AnalysisManifestSchema(
+        generated_at=datetime.now(timezone.utc),
+        run=ManifestRunSchema(
+            id=run.id,
+            name=run.name,
+            status=run.status,
+            created_at=run.created_at,
+            updated_at=run.updated_at,
+        ),
+        inputs=ManifestInputsSchema(
+            expression_csv_sha256=run.expression_sha256,
+            annotations_csv_sha256=run.annotations_sha256,
+            interactions_csv_sha256=run.interactions_sha256,
+            has_interactions=run.has_interactions,
+        ),
+        parameters=ManifestParametersSchema(
+            test_method=run.test_method,
+            is_log2=run.is_log2,
+            fold_change_formula=fold_change_formula,
+            pseudocount_eps=DEFAULT_EPSILON,
+            fdr_method="fdr_bh",
+            missing_value_strategy="strict",
+            normalization="none",
+            group_a=run.group_a,
+            group_b=run.group_b,
+            n_group_a=run.n_group_a,
+            n_group_b=run.n_group_b,
+        ),
+        outputs=ManifestOutputsSchema(
+            total_genes=run.total_genes,
+            significant_genes=run.significant_genes,
+            dropped_genes=0,
+            results_sha256=results_sha256,
+        ),
+        environment=_get_runtime_environment(),
+    )
 
 
 @router.post("/{analysis_id}/network", response_model=NetworkResponseSchema)
