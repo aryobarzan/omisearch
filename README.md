@@ -153,12 +153,15 @@ All CSV files are decoded with `utf-8-sig` (handling Excel UTF-8 BOM headers cle
 
 ### Database
 
-A lightweight **SQLite** database is used for storage (`users` and `analysis_runs`), stored as a _.db_ file inside the backend itself (`./data/omisearch.db`). Raw expression, annotation, and optional interaction CSVs alongside serialized JSON results are stored on `AnalysisRun` so runs and networks can be re-evaluated with different options without re-uploading. The forward-looking alternative would be a dedicated PostgreSQL database hosted as a separate Docker service, though given the scope of this project, that would be overkill. My past [FastAPI project](https://github.com/aryobarzan/photo_classification-fastapi), from which I am re-using the authentication and user schema code, relied on a PostgreSQL database.
+A lightweight **SQLite** database is used for storage (`users`, `analysis_runs`, and `audit_events`), stored as a _.db_ file inside the backend itself (`./data/omisearch.db`). Raw expression, annotation, and optional interaction CSVs alongside serialized JSON results are stored on `AnalysisRun` so runs and networks can be re-evaluated with different options without re-uploading. The forward-looking alternative would be a dedicated PostgreSQL database hosted as a separate Docker service, though given the scope of this project, that would be overkill. My past [FastAPI project](https://github.com/aryobarzan/photo_classification-fastapi), from which I am re-using the authentication and user schema code, relied on a PostgreSQL database.
 
+- **Concurrency & integrity PRAGMAs (`database/session.py`):** Every pooled SQLite connection executes `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=5000`, and `PRAGMA foreign_keys=ON` via SQLAlchemy's `connect` event listener, allowing concurrent reads/writes across FastAPI worker threads and enforcing `ON DELETE CASCADE`.
 - **Per-user data isolation (`routes/analysis.py`):** Every `/analyses/*` query scopes by `user_id` and returns `404` (rather than `403`) when requesting another user's run ID, preventing account-level resource enumeration.
 - **Non-destructive network updates (`routes/analysis.py`):** Replacement `interactions.csv` uploads are parsed and validated before saving, ensuring a malformed upload (`400 Bad Request`) never overwrites a previously persisted valid network.
 - **De-identification & data minimization (`analysis/deidentify.py`, `routes/analysis.py`):** Uploaded `annotations.csv` files are minimized on ingest to retain only `sample,group`, thus discarding any extra clinical columns before SQLite persistence (recomputing `annotations_sha256` against the minimized bytes) and logging count-only warnings if sample IDs match direct-identifier patterns.
 - **Data integrity & provenance (`GET /analyses/{id}/manifest`, `InputChecksumsCard.tsx`):** The SHA-256 checksum of each ingested CSV (expression, annotations, interactions) is stored alongside each analysis run and displayed at the bottom of each analysis detail page. Users can also export a one-click **`manifest.json` provenance record** (inspired by [IEEE 2791-2020 BioCompute Objects](https://docs.biocomputeobject.org/)) containing input/output SHA-256 digests (`results_sha256`), exact statistical parameters and fold-change formula, UTC timestamps, and runtime Python/scientific library versions (`numpy`, `pandas`, `scipy`, `statsmodels`, `fastapi`).
+- **Append-only audit trail & run erasure (`models/audit.py`, `GET /analyses/{id}/audit`, `DELETE /analyses/{id}`, `AuditTrailCard.tsx`):** Records security and data-lifecycle events (`auth.register`, `auth.login_success`, `auth.login_failed`, `analysis.upload`, `analysis.run`, `analysis.network_build`, `analysis.manifest_export`, `analysis.delete`) with truncated SHA-256 client IP hashes. Users can inspect a run's timeline in the collapsible **Audit Trail** card or permanently erase a run via **Delete Run** (with the `analysis.delete` audit entry preserved).
+- **Sliding-window rate limiting (`core/rate_limit.py`):** Thread-safe in-memory per-IP (`/auth/*`, default `10/min`) and per-user (`/analyses/upload`, `/sample`, `/run`, default `20/min`) limits returning `429 Too Many Requests` with `Retry-After`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining` headers.
 
 ### Testing
 
@@ -171,15 +174,16 @@ cd backend
 uv run pytest -v
 ```
 
-Test coverage (**46 tests** across `backend/tests/analysis/` and `backend/tests/api/`):
+Test coverage (**48 tests** across `backend/tests/analysis/` and `backend/tests/api/`):
 
 - **Analysis unit tests (`backend/tests/analysis/` — 35 tests):**
   - **DGE (`test_dge.py`, 19 tests):** Welch's t-test, Mann–Whitney U, constant/zero-variance genes, linear-scale `log2FC` with pseudocount, Benjamini–Hochberg FDR vs. `statsmodels`, control-alias ordering & `reference_group` override, 13 `DGEValidationError` cases, and `sample_data/` integration.
   - **Interaction Network (`test_network.py`, 12 tests):** Threshold filtering, undirected edge deduplication (max score), self-loop removal, `include_isolated`, `min_score`, 2-column edge lists without `score`, 7 `NetworkValidationError` cases, and `sample_data/` monotonic pruning.
   - **De-identification (`test_deidentify.py`, 4 tests):** Extra clinical column stripping, byte-exact preservation of clean `sample,group` CSVs, pass-through on missing required columns, and direct-identifier sample ID heuristics.
-- **API integration tests (`backend/tests/api/` — 11 tests):**
+- **API integration tests (`backend/tests/api/` — 13 tests):**
   - `test_auth.py`: `/health`, `/.well-known/jwks.json`, seeded `demo` login, registration, `409` duplicate conflict, `401` invalid credentials & unauthenticated guards.
   - `test_analyses.py`: CSV upload, annotation column minimization, DGE run & Mann–Whitney re-run, summary list vs. detail results, `GET /analyses/{id}/manifest` provenance export, `auto_run` validation, failed pending runs, and cross-user `404` isolation.
+  - `test_audit.py`: Auth & analysis lifecycle audit events (hashed IP verification), `GET /analyses/{id}/audit`, cross-user `404` isolation, and `DELETE /analyses/{id}` preserving append-only audit records.
   - `test_network_api.py`: `POST /analyses/sample` (preloaded `has_interactions`) + `POST /analyses/{id}/network` (building from preloaded/persisted edge lists, custom edge upload, threshold-only re-runs, and non-destructive `400` error cases).
   - `test_rate_limit.py`: Sliding-window `429 Too Many Requests`, `Retry-After`, and `X-RateLimit-Remaining` enforcement per IP on `/auth/*` and per user on `/analyses/*`.
 
