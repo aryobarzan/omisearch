@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from core.rate_limit import reset_rate_limiters
 import database.seed as seed_module
 from database.base import Base
-from database.session import get_db
+from database.session import configure_sqlite_pragmas, get_db
 import main as main_module
 
 
@@ -26,6 +26,7 @@ def client(
     test_engine = create_engine(
         f"sqlite:///{db_path}", connect_args={"check_same_thread": False}
     )
+    configure_sqlite_pragmas(test_engine)
     TestingSessionLocal = sessionmaker(
         autocommit=False, autoflush=False, bind=test_engine
     )
