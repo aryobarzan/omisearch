@@ -11,10 +11,7 @@ export async function LogOutButton() {
         Signed in as{" "}
         <strong className="font-semibold text-on-surface">{username}</strong>
       </span>
-      <button
-        type="submit"
-        className="type-label-lg cursor-pointer rounded-full border border-ghost-border-strong bg-surface-container-lowest px-3.5 py-1 text-xs text-on-surface-variant shadow-xs transition-colors hover:bg-surface-container-low hover:text-on-surface"
-      >
+      <button type="submit" className="nav-pill-button">
         Log out
       </button>
     </form>

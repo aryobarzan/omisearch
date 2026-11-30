@@ -20,10 +20,7 @@ export default function NavBar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-ghost-border bg-surface-container-lowest/80 shadow-nav backdrop-blur-xl">
       <div className="mx-auto flex h-nav w-full max-w-7xl items-center justify-between gap-gutter px-6 md:px-10">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-lg leading-6 font-bold tracking-tight text-primary transition-opacity hover:opacity-80"
-        >
+        <Link href="/" className="nav-brand">
           <Dna aria-hidden="true" className="size-5 shrink-0 text-primary" />
           <span>Omisearch</span>
         </Link>
@@ -36,11 +33,7 @@ export default function NavBar() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={
-                  active
-                    ? "inline-flex items-center gap-1.5 border-b-2 border-primary px-1 py-1.5 text-base leading-5 font-bold text-primary transition-colors"
-                    : "inline-flex items-center gap-1.5 border-b-2 border-transparent px-1 py-1.5 text-base leading-5 font-medium text-on-surface-variant transition-colors hover:text-on-surface"
-                }
+                className={active ? "nav-link nav-link-active" : "nav-link"}
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0" />
                 <span>{label}</span>
