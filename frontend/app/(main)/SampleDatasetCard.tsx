@@ -62,7 +62,7 @@ export default function SampleDatasetCard() {
           <div className="flex flex-col gap-2.5 pt-1">
             <span
               id={testGroupLabelId}
-              className="type-label-sm text-primary-fixed/90"
+              className="type-label-lg font-semibold text-primary-fixed/90"
             >
               Statistical Test
             </span>
