@@ -53,6 +53,10 @@ class AnalysisRun(Base):
     annotations_csv: Mapped[str] = mapped_column(Text)
     # Optional gene-gene interaction edge list CSV (preloaded for sample runs, saved on upload)
     interactions_csv: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # SHA-256 hex digests of raw ingested CSV bytes for input provenance verification
+    expression_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    annotations_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    interactions_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # JSON-serialized list of per-gene DGE results once status == completed
     results_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 

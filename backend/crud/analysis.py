@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 from analysis.dge import DGEAnalysisResult, TestMethod
@@ -6,7 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 
-# Create a new pending analysis run storing the uploaded/sample CSV inputs.
+def _sha256_text(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+# Create a new pending analysis run storing the uploaded/sample CSV inputs and SHA-256 digests.
 def create_analysis_run(
     db: Session,
     *,
@@ -15,6 +20,9 @@ def create_analysis_run(
     expression_csv: str,
     annotations_csv: str,
     interactions_csv: str | None = None,
+    expression_sha256: str | None = None,
+    annotations_sha256: str | None = None,
+    interactions_sha256: str | None = None,
     test_method: TestMethod = TestMethod.welch_t,
     is_log2: bool = True,
 ) -> AnalysisRun:
@@ -27,6 +35,13 @@ def create_analysis_run(
         expression_csv=expression_csv,
         annotations_csv=annotations_csv,
         interactions_csv=interactions_csv,
+        expression_sha256=expression_sha256 or _sha256_text(expression_csv),
+        annotations_sha256=annotations_sha256 or _sha256_text(annotations_csv),
+        interactions_sha256=(
+            interactions_sha256
+            if interactions_sha256 is not None
+            else (_sha256_text(interactions_csv) if interactions_csv is not None else None)
+        ),
     )
     db.add(run)
     db.commit()
@@ -84,11 +99,16 @@ def mark_analysis_failed(db: Session, run: AnalysisRun) -> AnalysisRun:
     return run
 
 
-# Persist a validated gene-gene interactions edge-list CSV onto an existing AnalysisRun.
+# Persist a validated gene-gene interactions edge-list CSV and its SHA-256 digest onto an existing AnalysisRun.
 def save_analysis_interactions(
-    db: Session, run: AnalysisRun, interactions_csv: str
+    db: Session,
+    run: AnalysisRun,
+    interactions_csv: str,
+    *,
+    interactions_sha256: str | None = None,
 ) -> AnalysisRun:
     run.interactions_csv = interactions_csv
+    run.interactions_sha256 = interactions_sha256 or _sha256_text(interactions_csv)
     db.commit()
     db.refresh(run)
     return run

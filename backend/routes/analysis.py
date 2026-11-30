@@ -1,3 +1,4 @@
+import hashlib
 from os import getenv
 from pathlib import Path
 from typing import Annotated
@@ -32,20 +33,28 @@ def _get_sample_data_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "sample_data"
 
 
-def _read_sample_file(filename: str) -> str:
-    """Read a UTF-8 CSV from sample_data/, raising 500 if the file is missing or unreadable."""
+def _read_sample_file(filename: str) -> tuple[str, str]:
+    """Read a UTF-8 CSV from sample_data/, returning (text, sha256_hex) of the raw bytes."""
     path = _get_sample_data_dir() / filename
     try:
-        return path.read_text(encoding="utf-8")
+        raw = path.read_bytes()
     except OSError as e:
         raise HTTPException(
             status_code=500,
             detail=f"Sample dataset file '{filename}' could not be read.",
         ) from e
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Sample dataset file '{filename}' is not valid UTF-8.",
+        ) from e
+    return text, hashlib.sha256(raw).hexdigest()
 
 
-async def _read_upload_csv(upload: UploadFile, label: str) -> str:
-    """Read and validate an uploaded CSV file (max 10 MB, non-empty UTF-8)."""
+async def _read_upload_csv(upload: UploadFile, label: str) -> tuple[str, str]:
+    """Read and validate an uploaded CSV (max 10 MB, non-empty UTF-8), returning (text, sha256_hex)."""
     raw = await upload.read(MAX_CSV_BYTES + 1)
     if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(
@@ -60,7 +69,7 @@ async def _read_upload_csv(upload: UploadFile, label: str) -> str:
         ) from e
     if not text.strip():
         raise HTTPException(status_code=400, detail=f"{label} CSV is empty.")
-    return text
+    return text, hashlib.sha256(raw).hexdigest()
 
 
 def _get_user_run(db: Session, analysis_id: int, user_id: int) -> AnalysisRun:
@@ -114,8 +123,12 @@ async def upload_analysis(
             detail="Analysis name must be between 1 and 120 characters.",
         )
 
-    expression_csv = await _read_upload_csv(expression_file, "Expression")
-    annotations_csv = await _read_upload_csv(annotations_file, "Annotations")
+    expression_csv, expression_sha256 = await _read_upload_csv(
+        expression_file, "Expression"
+    )
+    annotations_csv, annotations_sha256 = await _read_upload_csv(
+        annotations_file, "Annotations"
+    )
 
     dge_result = None
     if auto_run:
@@ -135,6 +148,8 @@ async def upload_analysis(
         name=clean_name,
         expression_csv=expression_csv,
         annotations_csv=annotations_csv,
+        expression_sha256=expression_sha256,
+        annotations_sha256=annotations_sha256,
         test_method=test_method,
         is_log2=is_log2,
     )
@@ -151,9 +166,9 @@ def create_sample_analysis(
 ):
     """Create an analysis run preloaded with the bundled simulated sample dataset and interaction network."""
     opts = payload or AnalysisSampleCreateSchema()
-    expression_csv = _read_sample_file("expression.csv")
-    annotations_csv = _read_sample_file("annotations.csv")
-    interactions_csv = _read_sample_file("interactions.csv")
+    expression_csv, expression_sha256 = _read_sample_file("expression.csv")
+    annotations_csv, annotations_sha256 = _read_sample_file("annotations.csv")
+    interactions_csv, interactions_sha256 = _read_sample_file("interactions.csv")
 
     run = crud_analysis.create_analysis_run(
         db,
@@ -162,6 +177,9 @@ def create_sample_analysis(
         expression_csv=expression_csv,
         annotations_csv=annotations_csv,
         interactions_csv=interactions_csv,
+        expression_sha256=expression_sha256,
+        annotations_sha256=annotations_sha256,
+        interactions_sha256=interactions_sha256,
         test_method=opts.test_method,
         is_log2=opts.is_log2,
     )
@@ -240,11 +258,14 @@ async def build_analysis_network(
         )
 
     should_persist = False
+    interactions_sha256: str | None = None
     if interactions_file is not None:
-        interactions_csv = await _read_upload_csv(interactions_file, "Interactions")
+        interactions_csv, interactions_sha256 = await _read_upload_csv(
+            interactions_file, "Interactions"
+        )
         should_persist = True
     elif use_sample:
-        interactions_csv = _read_sample_file("interactions.csv")
+        interactions_csv, interactions_sha256 = _read_sample_file("interactions.csv")
         should_persist = True
     elif run.interactions_csv:
         interactions_csv = run.interactions_csv
@@ -267,6 +288,11 @@ async def build_analysis_network(
         raise HTTPException(status_code=400, detail=str(e)) from e
 
     if should_persist:
-        crud_analysis.save_analysis_interactions(db, run, interactions_csv)
+        crud_analysis.save_analysis_interactions(
+            db,
+            run,
+            interactions_csv,
+            interactions_sha256=interactions_sha256,
+        )
 
     return network_result.to_dict()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from fastapi.testclient import TestClient
 
 from tests.api.helpers import VALID_ANN_CSV, VALID_EXPR_CSV, register_and_get_headers
@@ -10,6 +12,8 @@ from tests.api.helpers import VALID_ANN_CSV, VALID_EXPR_CSV, register_and_get_he
 def test_upload_run_and_rerun_flow(client: TestClient) -> None:
     """Verify uploading CSVs, running Welch's t-test, re-running with Mann-Whitney U, and fetching detail."""
     headers = register_and_get_headers(client, "alice")
+    expected_expr_sha = hashlib.sha256(VALID_EXPR_CSV.encode("utf-8")).hexdigest()
+    expected_ann_sha = hashlib.sha256(VALID_ANN_CSV.encode("utf-8")).hexdigest()
 
     upload_res = client.post(
         "/analyses/upload",
@@ -24,6 +28,9 @@ def test_upload_run_and_rerun_flow(client: TestClient) -> None:
     created = upload_res.json()
     assert created["name"] == "Drug Experiment"
     assert created["status"] == "pending"
+    assert created["expression_sha256"] == expected_expr_sha
+    assert created["annotations_sha256"] == expected_ann_sha
+    assert created["interactions_sha256"] is None
     run_id = created["id"]
 
     # Run DGE (default options from upload)
@@ -56,7 +63,11 @@ def test_upload_run_and_rerun_flow(client: TestClient) -> None:
 
     get_res = client.get(f"/analyses/{run_id}", headers=headers)
     assert get_res.status_code == 200
-    assert len(get_res.json()["results"]) == 3
+    detail_after_get = get_res.json()
+    assert len(detail_after_get["results"]) == 3
+    assert detail_after_get["expression_sha256"] == expected_expr_sha
+    assert detail_after_get["annotations_sha256"] == expected_ann_sha
+    assert detail_after_get["interactions_sha256"] is None
 
 
 def test_upload_auto_run_validation_and_failed_run(client: TestClient) -> None:

@@ -48,6 +48,9 @@ class AnalysisRunSummarySchema(BaseModel):
     total_genes: int | None = None
     significant_genes: int | None = None
     has_interactions: bool = False
+    expression_sha256: str | None = None
+    annotations_sha256: str | None = None
+    interactions_sha256: str | None = None
     created_at: datetime
     updated_at: datetime
 

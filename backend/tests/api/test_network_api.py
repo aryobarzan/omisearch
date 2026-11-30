@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from tests.api.helpers import (
@@ -10,6 +13,8 @@ from tests.api.helpers import (
     VALID_INTERACTIONS_CSV,
     register_and_get_headers,
 )
+
+SAMPLE_DATA_DIR = Path(__file__).resolve().parents[3] / "sample_data"
 
 
 def test_sample_analysis_and_sample_network(client: TestClient) -> None:
@@ -27,6 +32,15 @@ def test_sample_analysis_and_sample_network(client: TestClient) -> None:
     assert run["total_genes"] == 200
     assert run["significant_genes"] >= 45
     assert run["has_interactions"] is True
+    assert run["expression_sha256"] == hashlib.sha256(
+        (SAMPLE_DATA_DIR / "expression.csv").read_bytes()
+    ).hexdigest()
+    assert run["annotations_sha256"] == hashlib.sha256(
+        (SAMPLE_DATA_DIR / "annotations.csv").read_bytes()
+    ).hexdigest()
+    assert run["interactions_sha256"] == hashlib.sha256(
+        (SAMPLE_DATA_DIR / "interactions.csv").read_bytes()
+    ).hexdigest()
 
     # Preloaded sample interactions allow building the network directly without use_sample or file
     net_res = client.post(
@@ -92,6 +106,14 @@ def test_network_upload_and_error_cases(client: TestClient) -> None:
     assert payload["edge_count"] == 1
     assert payload["edges"][0]["data"]["score"] == 0.88
 
+    expected_inter_sha = hashlib.sha256(
+        VALID_INTERACTIONS_CSV.encode("utf-8")
+    ).hexdigest()
+    assert (
+        client.get(f"/analyses/{run_id}", headers=headers).json()["interactions_sha256"]
+        == expected_inter_sha
+    )
+
     # Uploaded interactions are persisted so subsequent threshold updates need no file
     rerun_net = client.post(
         f"/analyses/{run_id}/network",
@@ -101,13 +123,17 @@ def test_network_upload_and_error_cases(client: TestClient) -> None:
     assert rerun_net.status_code == 200, rerun_net.text
     assert rerun_net.json()["edge_count"] == 0
 
-    # Malformed interactions CSV -> 400 (and does not clobber stored valid interactions)
+    # Malformed interactions CSV -> 400 (and does not clobber stored valid interactions or checksum)
     bad_net = client.post(
         f"/analyses/{run_id}/network",
         headers=headers,
         files={"interactions_file": ("bad.csv", "wrong_a,wrong_b\nA,B\n", "text/csv")},
     )
     assert bad_net.status_code == 400
+    assert (
+        client.get(f"/analyses/{run_id}", headers=headers).json()["interactions_sha256"]
+        == expected_inter_sha
+    )
 
     still_valid = client.post(
         f"/analyses/{run_id}/network",

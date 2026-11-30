@@ -15,6 +15,9 @@ export type AnalysisRunSummary = {
   total_genes: number | null;
   significant_genes: number | null;
   has_interactions: boolean;
+  expression_sha256: string | null;
+  annotations_sha256: string | null;
+  interactions_sha256: string | null;
   created_at: string;
   updated_at: string;
 };
