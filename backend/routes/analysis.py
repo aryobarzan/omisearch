@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 import crud.analysis as crud_analysis
+import crud.audit as crud_audit
 from analysis.deidentify import minimize_annotations_csv
 from analysis.dge import (
     DEFAULT_EPSILON,
@@ -20,8 +21,19 @@ from analysis.network import NetworkValidationError, build_interaction_network_f
 from core.dependencies import get_current_user
 from core.rate_limit import rate_limit_analysis
 from database.session import get_db
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
 from models.analysis import AnalysisRun, AnalysisStatus
+from models.audit import AuditAction
 from models.user import User
 from schemas.analysis import (
     AnalysisManifestSchema,
@@ -29,6 +41,7 @@ from schemas.analysis import (
     AnalysisRunRequestSchema,
     AnalysisRunSummarySchema,
     AnalysisSampleCreateSchema,
+    AuditEventSchema,
     ManifestEnvironmentSchema,
     ManifestInputsSchema,
     ManifestOutputsSchema,
@@ -146,6 +159,7 @@ def _execute_dge_for_run(
     dependencies=[Depends(rate_limit_analysis)],
 )
 async def upload_analysis(
+    request: Request,
     expression_file: Annotated[UploadFile, File()],
     annotations_file: Annotated[UploadFile, File()],
     name: Annotated[str, Form()] = "Uploaded Analysis",
@@ -210,8 +224,35 @@ async def upload_analysis(
         test_method=test_method,
         is_log2=is_log2,
     )
+    crud_audit.record_audit_event(
+        db,
+        action=AuditAction.analysis_upload,
+        user_id=current_user.id,
+        resource_id=run.id,
+        request=request,
+        details={
+            "source": "upload",
+            "expression_sha256": expression_sha256,
+            "annotations_sha256": annotations_sha256,
+            "dropped_pii_columns": len(minimization.dropped_columns),
+            "suspicious_sample_ids": len(minimization.suspicious_sample_ids),
+        },
+    )
     if dge_result is not None:
-        return crud_analysis.save_analysis_results(db, run, dge_result)
+        run = crud_analysis.save_analysis_results(db, run, dge_result)
+        crud_audit.record_audit_event(
+            db,
+            action=AuditAction.analysis_run,
+            user_id=current_user.id,
+            resource_id=run.id,
+            request=request,
+            details={
+                "test_method": run.test_method.value,
+                "is_log2": run.is_log2,
+                "total_genes": run.total_genes,
+                "significant_genes": run.significant_genes,
+            },
+        )
     return run
 
 
@@ -222,6 +263,7 @@ async def upload_analysis(
     dependencies=[Depends(rate_limit_analysis)],
 )
 def create_sample_analysis(
+    request: Request,
     payload: Annotated[AnalysisSampleCreateSchema | None, Body()] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -245,13 +287,40 @@ def create_sample_analysis(
         test_method=opts.test_method,
         is_log2=opts.is_log2,
     )
+    crud_audit.record_audit_event(
+        db,
+        action=AuditAction.analysis_upload,
+        user_id=current_user.id,
+        resource_id=run.id,
+        request=request,
+        details={
+            "source": "sample",
+            "expression_sha256": expression_sha256,
+            "annotations_sha256": annotations_sha256,
+            "interactions_sha256": interactions_sha256,
+            "dropped_pii_columns": 0,
+        },
+    )
 
     if opts.auto_run:
-        return _execute_dge_for_run(
+        run = _execute_dge_for_run(
             db,
             run,
             test_method=opts.test_method,
             is_log2=opts.is_log2,
+        )
+        crud_audit.record_audit_event(
+            db,
+            action=AuditAction.analysis_run,
+            user_id=current_user.id,
+            resource_id=run.id,
+            request=request,
+            details={
+                "test_method": run.test_method.value,
+                "is_log2": run.is_log2,
+                "total_genes": run.total_genes,
+                "significant_genes": run.significant_genes,
+            },
         )
 
     return run
@@ -264,6 +333,7 @@ def create_sample_analysis(
 )
 def run_analysis(
     analysis_id: int,
+    request: Request,
     options: Annotated[AnalysisRunRequestSchema | None, Body()] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -271,13 +341,27 @@ def run_analysis(
     """Execute (or re-run) differential gene expression analysis on a stored run."""
     run = _get_user_run(db, analysis_id, current_user.id)
 
-    return _execute_dge_for_run(
+    run = _execute_dge_for_run(
         db,
         run,
         test_method=options.test_method if options else run.test_method,
         is_log2=options.is_log2 if options else run.is_log2,
         reference_group=options.reference_group if options else None,
     )
+    crud_audit.record_audit_event(
+        db,
+        action=AuditAction.analysis_run,
+        user_id=current_user.id,
+        resource_id=run.id,
+        request=request,
+        details={
+            "test_method": run.test_method.value,
+            "is_log2": run.is_log2,
+            "total_genes": run.total_genes,
+            "significant_genes": run.significant_genes,
+        },
+    )
+    return run
 
 
 @router.get("", response_model=list[AnalysisRunSummarySchema])
@@ -306,6 +390,7 @@ def get_analysis(
 @router.get("/{analysis_id}/manifest", response_model=AnalysisManifestSchema)
 def get_analysis_manifest(
     analysis_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -321,6 +406,15 @@ def get_analysis_manifest(
         hashlib.sha256(run.results_json.encode("utf-8")).hexdigest()
         if run.results_json
         else None
+    )
+
+    crud_audit.record_audit_event(
+        db,
+        action=AuditAction.analysis_manifest_export,
+        user_id=current_user.id,
+        resource_id=run.id,
+        request=request,
+        details={"results_sha256": results_sha256},
     )
 
     return AnalysisManifestSchema(
@@ -361,9 +455,49 @@ def get_analysis_manifest(
     )
 
 
+@router.get("/{analysis_id}/audit", response_model=list[AuditEventSchema])
+def get_analysis_audit_trail(
+    analysis_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return the append-only audit trail for a single owned analysis run, newest first."""
+    run = _get_user_run(db, analysis_id, current_user.id)
+    return crud_audit.list_audit_events_for_analysis(
+        db, user_id=current_user.id, analysis_id=run.id
+    )
+
+
+@router.delete("/{analysis_id}", status_code=204)
+def delete_analysis(
+    analysis_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Permanently delete an owned analysis run and record an append-only deletion audit event."""
+    run = _get_user_run(db, analysis_id, current_user.id)
+    run_id = run.id
+    details = {
+        "name": run.name,
+        "expression_sha256": run.expression_sha256,
+    }
+    crud_analysis.delete_analysis_run(db, run)
+    crud_audit.record_audit_event(
+        db,
+        action=AuditAction.analysis_delete,
+        user_id=current_user.id,
+        resource_id=run_id,
+        request=request,
+        details=details,
+    )
+    return Response(status_code=204)
+
+
 @router.post("/{analysis_id}/network", response_model=NetworkResponseSchema)
 async def build_analysis_network(
     analysis_id: int,
+    request: Request,
     interactions_file: Annotated[UploadFile | None, File()] = None,
     use_sample: Annotated[bool, Form()] = False,
     padj_threshold: Annotated[float, Form()] = 0.05,
@@ -419,4 +553,20 @@ async def build_analysis_network(
             interactions_sha256=interactions_sha256,
         )
 
-    return network_result.to_dict()
+    result_dict = network_result.to_dict()
+    crud_audit.record_audit_event(
+        db,
+        action=AuditAction.analysis_network_build,
+        user_id=current_user.id,
+        resource_id=run.id,
+        request=request,
+        details={
+            "padj_threshold": padj_threshold,
+            "lfc_threshold": lfc_threshold,
+            "node_count": result_dict["node_count"],
+            "edge_count": result_dict["edge_count"],
+            "uploaded_new_file": interactions_file is not None,
+        },
+    )
+
+    return result_dict

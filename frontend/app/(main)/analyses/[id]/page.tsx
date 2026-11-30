@@ -1,6 +1,7 @@
 import { apiFetch } from "@/app/lib/api";
 import type {
   AnalysisRunDetail,
+  AuditEvent,
   NetworkResponse,
 } from "@/app/lib/types/analysis";
 import { ChevronRight } from "lucide-react";
@@ -8,6 +9,7 @@ import Link from "next/link";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { TEST_LABELS } from "../../runs/runFormatting";
+import { AuditTrailCard } from "./AuditTrailCard";
 import { InputChecksumsCard } from "./InputChecksumsCard";
 import NetworkView from "./network-view/NetworkView";
 import ResultsTable from "./results-table/ResultsTable";
@@ -63,6 +65,19 @@ async function AnalysisDetailContent({
 
   const isCompleted = run.status === "completed";
   let initialNetwork: NetworkResponse | null = null;
+  let auditEvents: AuditEvent[] = [];
+
+  try {
+    const auditRes = await apiFetch(`/analyses/${run.id}/audit`, {
+      cache: "no-store",
+    });
+    if (auditRes.ok) {
+      auditEvents = (await auditRes.json()) as AuditEvent[];
+    }
+  } catch (err) {
+    unstable_rethrow(err);
+  }
+
   if (isCompleted && run.has_interactions) {
     try {
       const form = new FormData();
@@ -178,6 +193,8 @@ async function AnalysisDetailContent({
         interactionsSha256={run.interactions_sha256}
         hasInteractions={run.has_interactions}
       />
+
+      <AuditTrailCard analysisId={run.id} events={auditEvents} />
     </div>
   );
 }

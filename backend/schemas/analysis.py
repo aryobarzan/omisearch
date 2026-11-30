@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Any
 
 from analysis.dge import DEFAULT_EPSILON, TestMethod
 from models.analysis import AnalysisStatus
@@ -175,6 +176,23 @@ class AnalysisManifestSchema(BaseModel):
     environment: ManifestEnvironmentSchema
 
     @field_validator("generated_at", mode="after")
+    @classmethod
+    def ensure_utc(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+# Single append-only audit event returned by GET /analyses/{id}/audit.
+class AuditEventSchema(BaseModel):
+    id: int
+    created_at: datetime
+    action: str
+    resource_id: int | None = None
+    client_ip_hash: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("created_at", mode="after")
     @classmethod
     def ensure_utc(cls, value: datetime) -> datetime:
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value

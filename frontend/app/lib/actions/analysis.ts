@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { apiFetch } from "../api";
 import type {
   AnalysisRunSummary,
@@ -246,4 +246,34 @@ export async function fetchAnalysisManifest(
 
   const manifest = (await response.json()) as Record<string, unknown>;
   return { status: "success", manifest };
+}
+
+export async function deleteAnalysisRun(
+  analysisId: number,
+): Promise<{ status: "error"; message: string }> {
+  if (!Number.isInteger(analysisId) || analysisId <= 0) {
+    return { status: "error", message: "Invalid analysis ID." };
+  }
+
+  let response: Response;
+  try {
+    response = await apiFetch(`/analyses/${analysisId}`, {
+      method: "DELETE",
+    });
+  } catch (err) {
+    unstable_rethrow(err);
+    return { status: "error", message: "Could not reach the server." };
+  }
+
+  if (!response.ok && response.status !== 204) {
+    const detail = await extractErrorDetail(
+      response,
+      `Failed to delete analysis (HTTP ${response.status}).`,
+    );
+    return { status: "error", message: detail };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/analyses");
+  redirect("/analyses");
 }

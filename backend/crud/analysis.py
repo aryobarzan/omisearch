@@ -112,3 +112,9 @@ def save_analysis_interactions(
     db.commit()
     db.refresh(run)
     return run
+
+
+# Permanently delete an AnalysisRun record (for data lifecycle / right-to-erasure).
+def delete_analysis_run(db: Session, run: AnalysisRun) -> None:
+    db.delete(run)
+    db.commit()

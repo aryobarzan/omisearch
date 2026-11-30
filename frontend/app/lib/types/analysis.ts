@@ -71,3 +71,12 @@ export type NetworkResponse = {
   nodes: CytoscapeNode[];
   edges: CytoscapeEdge[];
 };
+
+export type AuditEvent = {
+  id: number;
+  created_at: string;
+  action: string;
+  resource_id: number | null;
+  client_ip_hash: string | null;
+  details: Record<string, unknown>;
+};

@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from models import analysis as _analysis_model  # noqa: F401
+from models import audit as _audit_model  # noqa: F401
 from models import user as _user_model  # noqa: F401
 from routes.analysis import router as analysis_router
 from routes.auth import router as auth_router
