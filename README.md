@@ -20,7 +20,7 @@
   - [Other](#other)
 - [Screenshots](#screenshots)
 
-**NOTE:** A one-page document on the main design decisions is available here: **[DESIGN_NOTES.md](DESIGN_NOTES.md)** or **[DESIGN_NOTES.pdf](DESIGN_NOTES.pdf)**. To test the app, see the short "[Getting Started](#getting-started)" section below.
+**NOTE:** A one-page document on the main design decisions is available here: **[DESIGN_NOTES.pdf](DESIGN_NOTES.pdf)** / **[DESIGN_NOTES.md](DESIGN_NOTES.md)**. To test the app, see the short "[Getting Started](#getting-started)" section below.
 
 ## Overview
 
@@ -200,17 +200,17 @@ Both the backend test suite and frontend lint/build run automatically on every p
 
 All environment variables are optional and have defaults so `docker compose up --build` works without requiring an `.env` file:
 
-| Variable               | Service  | Default                                                          | Fallback Behavior                                         | Purpose                                                                              |
-| ---------------------- | -------- | ---------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `DATABASE_URL`         | Backend  | `sqlite:///./data/omisearch.db`                                  | static default (file/folder created on startup)           | SQLAlchemy database connection URL                                                   |
-| `JWT_PRIVATE_KEY_PATH` | Backend  | _N/A_                                                            | ephemeral RSA-2048 keypair generated in memory on startup | Optional path to a persistent RSA private key PEM file for RS256 signing             |
-| `DEMO_USERNAME`        | Backend  | `demo`                                                           | static default (empty disables seeding)                   | Username of the demo account seeded on startup                                       |
-| `DEMO_PASSWORD`        | Backend  | `demo1234`                                                       | static default (empty disables seeding)                   | Password of the demo account seeded on startup                                       |
-| `SAMPLE_DATA_DIR`                 | Backend  | `../sample_data` (local) / `/sample_data` (Docker)               | static default                                            | Directory containing bundled `expression.csv`, `annotations.csv`, `interactions.csv` |
-| `RATE_LIMIT_AUTH_PER_MINUTE`      | Backend  | `10`                                                             | static default (`<= 0` disables)                          | Per-IP sliding-window limit per minute on `/auth/login` and `/auth/register`         |
-| `RATE_LIMIT_ANALYSIS_PER_MINUTE`  | Backend  | `20`                                                             | static default (`<= 0` disables)                          | Per-user sliding-window limit per minute on `/analyses/upload`, `/sample`, and `/run`|
-| `API_URL`              | Frontend | `http://backend:8000` (Docker) / `http://localhost:8000` (local) | static default                                            | Base URL used by Next.js server code and `proxy.ts` to reach FastAPI                 |
-| `COOKIE_SECURE`        | Frontend | `false`                                                          | static default                                            | Set to `true` when serving over HTTPS to mark the `token` cookie as `Secure`         |
+| Variable                         | Service  | Default                                                          | Fallback Behavior                                         | Purpose                                                                               |
+| -------------------------------- | -------- | ---------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                   | Backend  | `sqlite:///./data/omisearch.db`                                  | static default (file/folder created on startup)           | SQLAlchemy database connection URL                                                    |
+| `JWT_PRIVATE_KEY_PATH`           | Backend  | _N/A_                                                            | ephemeral RSA-2048 keypair generated in memory on startup | Optional path to a persistent RSA private key PEM file for RS256 signing              |
+| `DEMO_USERNAME`                  | Backend  | `demo`                                                           | static default (empty disables seeding)                   | Username of the demo account seeded on startup                                        |
+| `DEMO_PASSWORD`                  | Backend  | `demo1234`                                                       | static default (empty disables seeding)                   | Password of the demo account seeded on startup                                        |
+| `SAMPLE_DATA_DIR`                | Backend  | `../sample_data` (local) / `/sample_data` (Docker)               | static default                                            | Directory containing bundled `expression.csv`, `annotations.csv`, `interactions.csv`  |
+| `RATE_LIMIT_AUTH_PER_MINUTE`     | Backend  | `10`                                                             | static default (`<= 0` disables)                          | Per-IP sliding-window limit per minute on `/auth/login` and `/auth/register`          |
+| `RATE_LIMIT_ANALYSIS_PER_MINUTE` | Backend  | `20`                                                             | static default (`<= 0` disables)                          | Per-user sliding-window limit per minute on `/analyses/upload`, `/sample`, and `/run` |
+| `API_URL`                        | Frontend | `http://backend:8000` (Docker) / `http://localhost:8000` (local) | static default                                            | Base URL used by Next.js server code and `proxy.ts` to reach FastAPI                  |
+| `COOKIE_SECURE`                  | Frontend | `false`                                                          | static default                                            | Set to `true` when serving over HTTPS to mark the `token` cookie as `Secure`          |
 
 ## Miscellaneous
 
