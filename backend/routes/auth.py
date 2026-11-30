@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 import crud.user as crud_user
+from core.rate_limit import rate_limit_auth
 from core.security import create_access_token, hash_password, verify_password
 from database.session import get_db
 from schemas.user import UserCreateSchema, UserReadSchema, UserRegisterLoginSchema
@@ -15,7 +16,12 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 DUMMY_PASSWORD_HASH = hash_password("dummy")
 
 
-@router.post("/register", response_model=UserRegisterLoginSchema, status_code=201)
+@router.post(
+    "/register",
+    response_model=UserRegisterLoginSchema,
+    status_code=201,
+    dependencies=[Depends(rate_limit_auth)],
+)
 async def register(
     user: Annotated[UserCreateSchema, Body(title="Create User")],
     db: Session = Depends(get_db),
@@ -35,7 +41,11 @@ async def register(
     )
 
 
-@router.post("/login", response_model=UserRegisterLoginSchema)
+@router.post(
+    "/login",
+    response_model=UserRegisterLoginSchema,
+    dependencies=[Depends(rate_limit_auth)],
+)
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Session = Depends(get_db),

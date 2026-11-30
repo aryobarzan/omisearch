@@ -13,7 +13,7 @@
 ## Areas for improvement
 
 - **Methods & visualizations:** Research alongside domain users which additional statistical models and plots/graph views best serve real lab workflows before implementing them.
-- **Gene context, testing & scale:** Link gene symbols in the table/inspector to public resources (e.g., MSigDB), add Playwright E2E tests in CI, and add background workers + PostgreSQL migrations for larger datasets.
+- **Gene context, testing & scale:** Link gene symbols in the table/inspector to public resources (e.g., MSigDB), add Playwright E2E tests in CI, add background workers + PostgreSQL migrations for larger datasets, and replace the in-memory sliding-window rate limiter (`core/rate_limit.py`), e.g., with Redis when scaling to multiple backend nodes.
 
 ## Tools & code reuse
 

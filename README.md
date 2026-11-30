@@ -171,16 +171,17 @@ cd backend
 uv run pytest -v
 ```
 
-Test coverage (**44 tests** across `backend/tests/analysis/` and `backend/tests/api/`):
+Test coverage (**46 tests** across `backend/tests/analysis/` and `backend/tests/api/`):
 
 - **Analysis unit tests (`backend/tests/analysis/` — 35 tests):**
   - **DGE (`test_dge.py`, 19 tests):** Welch's t-test, Mann–Whitney U, constant/zero-variance genes, linear-scale `log2FC` with pseudocount, Benjamini–Hochberg FDR vs. `statsmodels`, control-alias ordering & `reference_group` override, 13 `DGEValidationError` cases, and `sample_data/` integration.
   - **Interaction Network (`test_network.py`, 12 tests):** Threshold filtering, undirected edge deduplication (max score), self-loop removal, `include_isolated`, `min_score`, 2-column edge lists without `score`, 7 `NetworkValidationError` cases, and `sample_data/` monotonic pruning.
   - **De-identification (`test_deidentify.py`, 4 tests):** Extra clinical column stripping, byte-exact preservation of clean `sample,group` CSVs, pass-through on missing required columns, and direct-identifier sample ID heuristics.
-- **API integration tests (`backend/tests/api/` — 9 tests):**
+- **API integration tests (`backend/tests/api/` — 11 tests):**
   - `test_auth.py`: `/health`, `/.well-known/jwks.json`, seeded `demo` login, registration, `409` duplicate conflict, `401` invalid credentials & unauthenticated guards.
   - `test_analyses.py`: CSV upload, annotation column minimization, DGE run & Mann–Whitney re-run, summary list vs. detail results, `GET /analyses/{id}/manifest` provenance export, `auto_run` validation, failed pending runs, and cross-user `404` isolation.
   - `test_network_api.py`: `POST /analyses/sample` (preloaded `has_interactions`) + `POST /analyses/{id}/network` (building from preloaded/persisted edge lists, custom edge upload, threshold-only re-runs, and non-destructive `400` error cases).
+  - `test_rate_limit.py`: Sliding-window `429 Too Many Requests`, `Retry-After`, and `X-RateLimit-Remaining` enforcement per IP on `/auth/*` and per user on `/analyses/*`.
 
 #### Frontend
 
@@ -201,7 +202,9 @@ All environment variables are optional and have defaults so `docker compose up -
 | `JWT_PRIVATE_KEY_PATH` | Backend  | _N/A_                                                            | ephemeral RSA-2048 keypair generated in memory on startup | Optional path to a persistent RSA private key PEM file for RS256 signing             |
 | `DEMO_USERNAME`        | Backend  | `demo`                                                           | static default (empty disables seeding)                   | Username of the demo account seeded on startup                                       |
 | `DEMO_PASSWORD`        | Backend  | `demo1234`                                                       | static default (empty disables seeding)                   | Password of the demo account seeded on startup                                       |
-| `SAMPLE_DATA_DIR`      | Backend  | `../sample_data` (local) / `/sample_data` (Docker)               | static default                                            | Directory containing bundled `expression.csv`, `annotations.csv`, `interactions.csv` |
+| `SAMPLE_DATA_DIR`                 | Backend  | `../sample_data` (local) / `/sample_data` (Docker)               | static default                                            | Directory containing bundled `expression.csv`, `annotations.csv`, `interactions.csv` |
+| `RATE_LIMIT_AUTH_PER_MINUTE`      | Backend  | `10`                                                             | static default (`<= 0` disables)                          | Per-IP sliding-window limit per minute on `/auth/login` and `/auth/register`         |
+| `RATE_LIMIT_ANALYSIS_PER_MINUTE`  | Backend  | `20`                                                             | static default (`<= 0` disables)                          | Per-user sliding-window limit per minute on `/analyses/upload`, `/sample`, and `/run`|
 | `API_URL`              | Frontend | `http://backend:8000` (Docker) / `http://localhost:8000` (local) | static default                                            | Base URL used by Next.js server code and `proxy.ts` to reach FastAPI                 |
 | `COOKIE_SECURE`        | Frontend | `false`                                                          | static default                                            | Set to `true` when serving over HTTPS to mark the `token` cookie as `Secure`         |
 

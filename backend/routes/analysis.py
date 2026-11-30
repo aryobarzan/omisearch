@@ -18,6 +18,7 @@ from analysis.dge import (
 )
 from analysis.network import NetworkValidationError, build_interaction_network_from_csv
 from core.dependencies import get_current_user
+from core.rate_limit import rate_limit_analysis
 from database.session import get_db
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from models.analysis import AnalysisRun, AnalysisStatus
@@ -138,7 +139,12 @@ def _execute_dge_for_run(
     return crud_analysis.save_analysis_results(db, run, dge_result)
 
 
-@router.post("/upload", response_model=AnalysisRunSummarySchema, status_code=201)
+@router.post(
+    "/upload",
+    response_model=AnalysisRunSummarySchema,
+    status_code=201,
+    dependencies=[Depends(rate_limit_analysis)],
+)
 async def upload_analysis(
     expression_file: Annotated[UploadFile, File()],
     annotations_file: Annotated[UploadFile, File()],
@@ -209,7 +215,12 @@ async def upload_analysis(
     return run
 
 
-@router.post("/sample", response_model=AnalysisRunSummarySchema, status_code=201)
+@router.post(
+    "/sample",
+    response_model=AnalysisRunSummarySchema,
+    status_code=201,
+    dependencies=[Depends(rate_limit_analysis)],
+)
 def create_sample_analysis(
     payload: Annotated[AnalysisSampleCreateSchema | None, Body()] = None,
     db: Session = Depends(get_db),
@@ -246,7 +257,11 @@ def create_sample_analysis(
     return run
 
 
-@router.post("/{analysis_id}/run", response_model=AnalysisRunDetailSchema)
+@router.post(
+    "/{analysis_id}/run",
+    response_model=AnalysisRunDetailSchema,
+    dependencies=[Depends(rate_limit_analysis)],
+)
 def run_analysis(
     analysis_id: int,
     options: Annotated[AnalysisRunRequestSchema | None, Body()] = None,

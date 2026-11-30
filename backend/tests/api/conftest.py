@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from core.rate_limit import reset_rate_limiters
 import database.seed as seed_module
 from database.base import Base
 from database.session import get_db
@@ -40,10 +41,12 @@ def client(
     monkeypatch.setattr(main_module, "engine", test_engine)
     monkeypatch.setattr(seed_module, "SessionLocal", TestingSessionLocal)
     main_module.app.dependency_overrides[get_db] = override_get_db
+    reset_rate_limiters()
 
     try:
         with TestClient(main_module.app) as test_client:
             yield test_client
     finally:
+        reset_rate_limiters()
         main_module.app.dependency_overrides.clear()
         test_engine.dispose()
