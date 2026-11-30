@@ -183,7 +183,7 @@ export default function SampleDatasetCard() {
             <span>MSigDB Human Hallmark Gene Sets</span>
             <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
           </a>{" "}
-          (
+          (v2026.2.Hs, Ensembl 116;{" "}
           <a
             href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4707969/"
             target="_blank"

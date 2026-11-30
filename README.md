@@ -113,7 +113,7 @@ Authentication on the Next.js side is handled server-first using Server Actions,
 
 ### CSV Input Formats
 
-All CSV files are decoded with `utf-8-sig` (handling Excel UTF-8 BOM headers cleanly) and capped at 10 MB per upload. Sample simulated files are bundled in `sample_data/` (reproducible via `python sample_data/generate_sample_data.py`, `seed=1`, using [MSigDB Hallmark gene symbols](https://www.gsea-msigdb.org/gsea/msigdb/human/collections.jsp#H) — [Liberzon et al., _Cell Syst._ 2015;1(6):417–425](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4707969/) — and [STRING-style confidence scores](https://string-db.org/help//getting_started/#data-settings)).
+All CSV files are decoded with `utf-8-sig` (handling Excel UTF-8 BOM headers cleanly) and capped at 10 MB per upload. Sample simulated files are bundled in `sample_data/` (reproducible via `python sample_data/generate_sample_data.py`, `seed=1`, using [MSigDB v2026.2.Hs Human Hallmark gene sets](https://www.gsea-msigdb.org/gsea/msigdb/human/collections.jsp#H) based on Ensembl Release 116, Sep 2026 — [Liberzon et al., _Cell Syst._ 2015;1(6):417–425](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4707969/) — and [STRING-style confidence scores](https://string-db.org/help//getting_started/#data-settings)).
 
 1. **Gene Expression Matrix (`expression.csv`)** — genes as rows (first column), sample IDs as columns:
    ```csv
