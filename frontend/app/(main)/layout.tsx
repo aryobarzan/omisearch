@@ -1,3 +1,4 @@
+import { Dna } from "lucide-react";
 import { Suspense } from "react";
 import { LogOutButton } from "./LogOutButton";
 import NavBar from "./NavBar";
@@ -8,9 +9,13 @@ export default function MainLayout({ children }: LayoutProps<"/">) {
       <Suspense
         fallback={
           <header className="sticky top-0 z-50 w-full border-b border-ghost-border bg-surface-container-lowest/80 shadow-nav backdrop-blur-xl">
-            <div className="flex h-nav w-full items-center justify-between gap-gutter px-6 md:px-10">
-              <span className="type-headline-sm font-bold tracking-tight text-on-surface">
-                Omisearch
+            <div className="mx-auto flex h-nav w-full max-w-7xl items-center justify-between gap-gutter px-6 md:px-10">
+              <span className="inline-flex items-center gap-2 text-lg leading-6 font-bold tracking-tight text-primary">
+                <Dna
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-primary"
+                />
+                <span>Omisearch</span>
               </span>
             </div>
           </header>
